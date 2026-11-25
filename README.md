@@ -1,2 +1,105 @@
 # android-order
-Harmoni POS Android
+
+Harmoni POS Android is the landscape tablet checkout client for the Harmoni POS platform. It is a native Android app (single `MainActivity`, Jetpack Navigation, fragments and dialogs) that talks to the gateway at `http://<host>:<port>/api/v1/**`; it does not connect to any database directly.
+
+The default server is `http://10.0.2.2:8080/` (Android emulator alias for the host machine and the gateway's default port). On a physical tablet, set the server host/port in **Settings**.
+
+## What it does
+
+- **Login and session handling**: username/password login via `/api/v1/auth/login`, encrypted token storage, single-flight refresh via `/api/v1/auth/refresh-token`, and one throttled 401/403 dialog that clears credentials and returns to login.
+- **Catalogue browsing**: tier-scoped categories, products by category with keyset paging, product images, SKU selection and product customizations.
+- **Multi-order checkout**: several concurrent order tabs, each with its own cart, customer, discount, remark, order type and idempotency key.
+- **Customer lookup**: search and create customers through the customer service; walk-in sales remain unlinked.
+- **Order lifecycle**: confirm `POST /api/v1/order` with `Idempotency-Key`, pay `PUT /api/v1/order`, void `PUT /api/v1/order/{id}/void`, and browse paged/filterable order history.
+- **Payments and printing**: cash, QR and card payment selection, receipt/settlement printing to network, Bluetooth or USB printers.
+- **Reports**: settlement, sales, daily and order-volume dialogs backed by `/api/v1/reports/**`.
+- **Settings**: server host/port, HTTP vs HTTPS, printer type and address, app language (English, Indonesian or system) and logout.
+
+The menu service also exposes `GET /api/v1/devices/configuration?address=...` for device-specific configuration by globally unique live address. This client does not consume that endpoint yet.
+
+## Tech stack
+
+- Java sources targeting Java 8 (`VERSION_1_8`); Android Gradle Plugin 8.5.0 (build with JDK 17).
+- `compileSdk` / `targetSdk` 34, `minSdk` 26, landscape, edge-to-edge UI.
+- Gradle Kotlin DSL: root `build.gradle.kts`, `app/build.gradle.kts`, version catalog in `gradle/libs.versions.toml`.
+- AndroidX AppCompat, Material Components, RecyclerView, ConstraintLayout, Navigation Component, Lifecycle ViewModel/LiveData, ViewBinding.
+- Retrofit 2.9 + Gson + OkHttp 4.12 for transport; AndroidX Security Crypto for token storage; Shimmer for loading states.
+
+## Code layout
+
+```text
+app/src/main/java/com/harmoni/pos/order/
+├── PosApplication.java              # initialises Token/Config/Printer managers
+├── MainActivity.java                # host activity, Bluetooth permission + session expiry
+├── LocalizedActivity.java           # in-app English/Indonesian locale handling
+├── data/model/                      # API request/response and cart models
+├── data/remote/                     # ApiClient, ConfigManager, TokenManager, SessionManager,
+│                                    # AuthService, MenuService, OrderService, CustomerService
+├── data/repository/                 # MenuRepository
+├── ui/login/                        # LoginFragment, LoginViewModel
+├── ui/orderpager/                   # ViewPager shell and multiple order tabs
+├── ui/orderform/                    # catalogue, cart, customer picker, confirm/payment dialogs
+├── ui/orders/                       # order list, filters, detail, settlement
+├── ui/orderdetail/                  # order detail dialog
+├── ui/payment/                      # payment line UI
+├── ui/reports/                      # daily/sales report dialogs and adapters
+├── ui/settings/                     # SettingsDialogFragment
+├── print/PrinterManager.java        # network/Bluetooth/USB printing
+└── util/                            # currency, time, images, receipts, language, cache, UI helpers
+```
+
+Navigation starts at `nav_login` and moves to `nav_order_pager` on success (`app/src/main/res/navigation/mobile_navigation.xml`).
+
+## Backend contract
+
+All Retrofit services are created by `ApiClient` and share one base URL from `ConfigManager`. Menu/order/auth responses use the `RestAPIResponse` envelope (`data` is unwrapped by the models); customer endpoints return the resource directly.
+
+| Service | Source | Endpoints |
+| --- | --- | --- |
+| Auth | `data/remote/AuthService.java`, `TokenManager.java` | `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh-token` |
+| Menu | `data/remote/MenuService.java` | `GET /api/v1/category/tier`, `GET /api/v1/product/category/{id}/price[/page]`, `GET /api/v1/product/{id}/customization`, `GET /api/v1/user/{username}` |
+| Order | `data/remote/OrderService.java` | `GET /api/v1/order[/page]`, `POST /api/v1/order`, `PUT /api/v1/order`, `PUT /api/v1/order/{id}/void`, `GET /api/v1/reports/{settlement,sales,daily,order-volume}` |
+| Customer | `data/remote/CustomerService.java` | `GET /api/v1/customers`, `POST /api/v1/customers` |
+
+`Authorization: Bearer <accessToken>` is added to every non-auth request. Auth endpoints are excluded from the token interceptor and from session-expiry logout handling.
+
+## Local state
+
+| Store | Purpose |
+| --- | --- |
+| `server_prefs` | gateway host, port and `useHttps`; changing it resets cached Retrofit clients |
+| `pos_secure_prefs` | encrypted access/refresh tokens and cached user/store/chain/brand profile; falls back to `pos_prefs` when the device keystore is unavailable |
+| `printer_prefs` | selected printer type, network address/port, Bluetooth MAC or USB device name |
+| `perm_prefs` | remembers that Bluetooth permission was already requested |
+| `JsonCache` | cache files under the app cache dir for categories and products |
+
+## Setup
+
+1. Install Android Studio with Android SDK 34 and a JDK suitable for AGP 8.5 (JDK 17 recommended).
+2. Keep `local.properties` pointing at your local SDK path; do not commit machine-specific paths or secrets.
+3. Emulator: leave the default host `10.0.2.2` and port `8080`. Physical device: open **Settings** and enter the gateway's LAN IP/host and port.
+4. Cleartext HTTP is disabled by default. The debug allowlist in `app/src/main/res/xml/network_security_config.xml` currently covers `10.0.2.2`, `localhost` and `103.150.197.7`. Add any other HTTP dev host there, or enable HTTPS with a trusted certificate.
+5. Bluetooth printing on Android 12+ requires **Nearby devices** (`BLUETOOTH_CONNECT`/`BLUETOOTH_SCAN`). Android 8–11 uses legacy Bluetooth permissions and may show no runtime prompt; this is expected.
+
+## Build and test
+
+Run from this directory:
+
+```bash
+./gradlew assembleDebug
+./gradlew installDebug
+./gradlew test
+./gradlew connectedAndroidTest
+./gradlew lint
+```
+
+Unit tests are under `app/src/test/java`; the single Espresso smoke test is under `app/src/androidTest/java`.
+
+## Gotchas
+
+- `ApiClient` caches one OkHttpClient and one Retrofit per service; `ConfigManager.save()` or logout resets them.
+- A 401 triggers one refresh attempt via `TokenAuthenticator`; a final 401 or any 403 clears credentials and posts a throttled event to `SessionManager`.
+- Each order tab owns its idempotency key, rotated after a successful confirm so retries never reuse a completed key.
+- The header's "printer ready" indicator currently means a printer address is configured, not that the printer link was verified.
+- `PosApplication.getAppContext()` is deprecated; prefer passing an `Activity`/`Context` or `context.getApplicationContext()`.
+- The app relies on backend report scoping; it does not send explicit `storeIds` to `/api/v1/reports/**`.
