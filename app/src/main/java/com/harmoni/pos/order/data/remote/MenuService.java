@@ -2,6 +2,7 @@ package com.harmoni.pos.order.data.remote;
 
 import com.harmoni.pos.order.data.model.ApiResponse;
 import com.harmoni.pos.order.data.model.Category;
+import com.harmoni.pos.order.data.model.DeviceConfiguration;
 import com.harmoni.pos.order.data.model.Product;
 import com.harmoni.pos.order.data.model.ProductCustomization;
 import com.harmoni.pos.order.data.model.ProductPageResponse;
@@ -33,4 +34,7 @@ public interface MenuService {
 
     @GET("api/v1/user/{username}")
     Call<ApiResponse<User>> getUser(@Path("username") String username);
+
+    @GET("api/v1/devices/configuration")
+    Call<ApiResponse<DeviceConfiguration>> deviceConfiguration(@Query("address") String address);
 }

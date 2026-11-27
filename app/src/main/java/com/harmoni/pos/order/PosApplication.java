@@ -4,6 +4,8 @@ import android.app.Application;
 import android.content.Context;
 
 import com.harmoni.pos.order.data.remote.ConfigManager;
+import com.harmoni.pos.order.data.remote.DeviceAddressManager;
+import com.harmoni.pos.order.data.remote.DeviceModeManager;
 import com.harmoni.pos.order.data.remote.TokenManager;
 import com.harmoni.pos.order.print.PrinterManager;
 
@@ -19,6 +21,8 @@ public class PosApplication extends Application {
         instance = this;
         TokenManager.init(this);
         ConfigManager.init(this);
+        DeviceAddressManager.init(this);
+        DeviceModeManager.init(this);
         PrinterManager.init(this);
     }
 

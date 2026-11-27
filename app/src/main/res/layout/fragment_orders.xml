@@ -378,12 +378,20 @@
                     app:iconTint="@color/text_primary"
                     app:strokeColor="@color/md_outline" />
 
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="12dp"
+                    android:background="@color/md_outline"
+                    android:importantForAccessibility="no" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/logoutButton"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
                     android:layout_height="64dp"
-                    android:layout_weight="1"
+                    android:layout_weight="0.8"
                     android:minHeight="48dp"
                     android:text="@string/logout"
                     android:textAllCaps="false"

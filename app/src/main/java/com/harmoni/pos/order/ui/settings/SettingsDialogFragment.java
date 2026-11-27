@@ -29,10 +29,12 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.harmoni.pos.order.R;
 import com.harmoni.pos.order.data.remote.ApiClient;
 import com.harmoni.pos.order.data.remote.ConfigManager;
+import com.harmoni.pos.order.data.remote.DeviceAddressManager;
 import com.harmoni.pos.order.data.remote.TokenManager;
 import com.harmoni.pos.order.databinding.FragmentSettingsBinding;
 import com.harmoni.pos.order.LocalizedActivity;
 import com.harmoni.pos.order.print.PrinterManager;
+import com.harmoni.pos.order.ui.common.DeviceAddressDialogFragment;
 import com.harmoni.pos.order.util.LanguageManager;
 
 import androidx.navigation.Navigation;
@@ -159,6 +161,11 @@ public class SettingsDialogFragment extends DialogFragment {
         binding.storeText.setText(getString(R.string.store_label, TokenManager.getStoreName()));
         binding.brandText.setText(getString(R.string.brand_label, TokenManager.getBrandName()));
 
+        loadDeviceAddress();
+        getChildFragmentManager().setFragmentResultListener(
+                DeviceAddressDialogFragment.REQUEST_KEY,
+                getViewLifecycleOwner(),
+                (requestKey, result) -> loadDeviceAddress());
         loadServerConfig();
         loadPrinterConfig();
         loadAppLanguage();
@@ -178,6 +185,13 @@ public class SettingsDialogFragment extends DialogFragment {
         int height = Math.min((int) (screenHeight * 0.90f), (int) (860 * density));
         getDialog().getWindow().setLayout(width, height);
         com.harmoni.pos.order.util.DialogFrame.dimBehind(getDialog().getWindow(), 0.35f);
+    }
+
+    private void loadDeviceAddress() {
+        String address = DeviceAddressManager.get();
+        binding.deviceAddressText.setText(address.isEmpty()
+                ? getString(R.string.not_set)
+                : address);
     }
 
     private void loadServerConfig() {
@@ -301,6 +315,9 @@ public class SettingsDialogFragment extends DialogFragment {
             Navigation.findNavController(requireView()).navigate(R.id.action_order_pager_to_login);
         });
 
+        binding.deviceAddressEditButton.setOnClickListener(v ->
+                new DeviceAddressDialogFragment()
+                        .show(getChildFragmentManager(), "device_address"));
         binding.serverSaveButton.setOnClickListener(v -> saveServer());
         binding.printerSaveButton.setOnClickListener(v -> savePrinter());
         binding.bluetoothDevicesButton.setOnClickListener(v -> onBluetoothClick());

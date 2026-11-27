@@ -356,12 +356,12 @@
             android:minWidth="140dp"
             android:text="@string/pay"
             android:textAllCaps="false"
-            android:textColor="@color/white"
+            android:textColor="@color/on_accent"
             app:backgroundTint="@color/accent"
             app:cornerRadius="10dp"
             app:icon="@drawable/ic_cash"
             app:iconGravity="textStart"
             app:iconPadding="6dp"
-            app:iconTint="@color/white" />
+            app:iconTint="@color/on_accent" />
     </LinearLayout>
 </LinearLayout>

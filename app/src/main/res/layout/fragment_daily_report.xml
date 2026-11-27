@@ -157,7 +157,7 @@
                         android:minHeight="44dp"
                         android:minWidth="120dp"
                         android:text="@string/load_report"
-                        android:textColor="@color/white"
+                        android:textColor="@color/on_accent"
                         android:textSize="@dimen/text_small"
                         app:backgroundTint="@color/accent"
                         app:cornerRadius="10dp" />

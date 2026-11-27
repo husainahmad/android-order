@@ -16,6 +16,22 @@
             app:destination="@id/nav_order_pager"
             app:popUpTo="@id/nav_login"
             app:popUpToInclusive="true" />
+
+        <action
+            android:id="@+id/action_login_to_unsupported_mode"
+            app:destination="@id/nav_unsupported_mode" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_unsupported_mode"
+        android:name="com.harmoni.pos.order.ui.login.UnsupportedDeviceModeFragment"
+        android:label="@string/unsupported_mode_title"
+        tools:layout="@layout/fragment_unsupported_mode">
+
+        <argument
+            android:name="mode"
+            app:argType="string"
+            android:defaultValue="" />
     </fragment>
 
     <fragment

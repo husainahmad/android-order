@@ -379,7 +379,7 @@
                                 android:minWidth="88dp"
                                 android:text="@string/exact"
                                 android:textAllCaps="false"
-                                android:textColor="@color/white"
+                                android:textColor="@color/on_accent"
                                 android:textSize="13sp"
                                 app:backgroundTint="@color/accent"
                                 app:cornerRadius="22dp" />
@@ -693,6 +693,13 @@
             app:cornerRadius="10dp"
             app:strokeColor="@color/md_outline" />
 
+        <ProgressBar
+            android:id="@+id/progressBar"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="8dp"
+            android:visibility="gone" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/payButton"
             style="@style/Widget.Material3.Button"
@@ -704,7 +711,7 @@
             android:minWidth="180dp"
             android:text="@string/pay"
             android:textAllCaps="false"
-            android:textColor="@color/white"
+            android:textColor="@color/on_accent"
             android:textSize="@dimen/text_caption"
             app:backgroundTint="@color/accent"
             app:cornerRadius="10dp" />

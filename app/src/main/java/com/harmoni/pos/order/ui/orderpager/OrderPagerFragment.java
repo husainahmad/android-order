@@ -183,9 +183,7 @@ public class OrderPagerFragment extends Fragment {
         super.onResume();
         if (binding != null) {
             binding.viewPager.post(() -> {
-                if (binding.viewPager.getCurrentItem() != 0) {
-                    binding.viewPager.setCurrentItem(0, false);
-                }
+                if (binding == null) return;
                 List<OrderFormViewModel.OrderTab> tabs = viewModel.getTabs().getValue();
                 if (tabs != null) {
                     renderHeaderTabs(tabs);

@@ -178,6 +178,10 @@
     <string name="nothing_to_print">Nothing to print</string>
     <string name="cart_is_empty">Cart is empty</string>
     <string name="insufficient_cash">Insufficient cash entered!</string>
+    <string name="payment_failed_http">Payment failed: HTTP %1$d</string>
+    <string name="network_error_message">Network error: %1$s</string>
+    <string name="payment_processing">Processing payment…</string>
+    <string name="exit_confirmation_message">Are you sure you want to exit the app?</string>
     <string name="receipt_sent">Receipt sent to printer</string>
     <string name="print_failed">Print failed: %1$s</string>
     <string name="printing">Printing...</string>
@@ -256,4 +260,26 @@
     <string name="pay_amount">Pay %1$s</string>
     <string name="payment_order_title">Payment · Order %1$s</string>
     <string name="payment_type_count">%1$s · %2$s</string>
+    <string name="device_address">Device Address</string>
+    <string name="device_address_dialog_message">Enter the unique address for this tablet. It is stored on this device and verified when you sign in.</string>
+    <string name="device_address_hint">Unique address / IMEI</string>
+    <string name="device_address_required">Device address is required</string>
+    <string name="device_address_note">Stored on this device and verified when you sign in.</string>
+    <string name="device_address_required_before_login">Set the device address before signing in</string>
+    <string name="device_validation_failed">Device validation failed: %1$s</string>
+    <string name="device_validation_unknown">Unknown error</string>
+    <string name="device_mode_unknown">Unknown</string>
+    <string name="device_mode_cashier_pos">Cashier POS</string>
+    <string name="device_mode_table_order">Table Order</string>
+    <string name="device_mode_self_order_kiosk">Self Order Kiosk</string>
+    <string name="device_mode_quick_order">Quick Order</string>
+    <string name="unsupported_mode_title">Device mode not supported</string>
+    <string name="unsupported_mode_message">This device is configured as %1$s. This app only supports Quick Order devices.</string>
+    <string name="unsupported_mode_current_mode">Current mode: %1$s</string>
+    <string name="unsupported_mode_address">Device address: %1$s</string>
+    <string name="change_device_address">Change device address</string>
+    <string name="back_to_sign_in">Back to sign in</string>
+    <string name="save">Save</string>
+    <string name="edit">Edit</string>
+    <string name="not_set">Not set</string>
 </resources>

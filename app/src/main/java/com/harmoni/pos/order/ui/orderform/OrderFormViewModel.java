@@ -63,6 +63,7 @@ public class OrderFormViewModel extends ViewModel {
     private final MutableLiveData<Boolean> submitting = new MutableLiveData<>(false);
     private final MutableLiveData<String> error = new MutableLiveData<>();
     private final MutableLiveData<Order> confirmedOrder = new MutableLiveData<>();
+    private Call<ApiResponse<Order>> confirmCall;
     private final Map<Integer, List<ProductCustomization>> customizationsByProductId = new HashMap<>();
     private int sequence = 0;
     private int activeId = -1;
@@ -414,6 +415,7 @@ public class OrderFormViewModel extends ViewModel {
     }
 
     public void confirmOrder(String customerName, String discount, String remark, int orderType) {
+        if (Boolean.TRUE.equals(submitting.getValue())) return;
         OrderTab tab = getActiveTab();
         if (tab == null || tab.items.isEmpty()) {
             error.setValue("Cart is empty");
@@ -421,27 +423,36 @@ public class OrderFormViewModel extends ViewModel {
         }
         submitting.setValue(true);
         OrderRequest request = buildRequest(tab, customerName, discount, remark, orderType);
-        ApiClient.orderService().confirmOrder(request, tab.idempotencyKey)
-                .enqueue(new Callback<ApiResponse<Order>>() {
-                    @Override
-                    public void onResponse(Call<ApiResponse<Order>> call, Response<ApiResponse<Order>> response) {
-                        submitting.setValue(false);
-                        if (response.isSuccessful() && response.body() != null && response.body().getData() != null) {
-                            confirmedOrder.setValue(response.body().getData());
-                            error.setValue("");
-                        } else {
-                            // 401/403 handled globally via SessionManager — suppress local
-                            if (response.code() == 401 || response.code() == 403) return;
-                            error.setValue("Confirm order failed: HTTP " + response.code());
-                        }
-                    }
+        if (confirmCall != null) confirmCall.cancel();
+        confirmCall = ApiClient.orderService().confirmOrder(request, tab.idempotencyKey);
+        confirmCall.enqueue(new Callback<ApiResponse<Order>>() {
+            @Override
+            public void onResponse(Call<ApiResponse<Order>> call, Response<ApiResponse<Order>> response) {
+                if (call.isCanceled()) return;
+                submitting.setValue(false);
+                if (response.isSuccessful() && response.body() != null && response.body().getData() != null) {
+                    confirmedOrder.setValue(response.body().getData());
+                    error.setValue("");
+                } else {
+                    // 401/403 handled globally via SessionManager — suppress local
+                    if (response.code() == 401 || response.code() == 403) return;
+                    error.setValue("Confirm order failed: HTTP " + response.code());
+                }
+            }
 
-                    @Override
-                    public void onFailure(Call<ApiResponse<Order>> call, Throwable t) {
-                        submitting.setValue(false);
-                        error.setValue("Network error: " + t.getMessage());
-                    }
-                });
+            @Override
+            public void onFailure(Call<ApiResponse<Order>> call, Throwable t) {
+                if (call.isCanceled()) return;
+                submitting.setValue(false);
+                error.setValue("Network error: " + t.getMessage());
+            }
+        });
+    }
+
+    @Override
+    protected void onCleared() {
+        if (confirmCall != null) confirmCall.cancel();
+        super.onCleared();
     }
 
     private OrderRequest buildRequest(OrderTab tab, String customerName, String discount,

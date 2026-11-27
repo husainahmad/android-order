@@ -23,9 +23,9 @@
     <color name="md_on_surface">#F7F0EB</color>
     <color name="md_surface_variant">#2C221E</color>
     <color name="md_on_surface_variant">#C9B8AE</color>
-    <color name="md_outline">#3D302A</color>
-    <color name="md_outline_variant">#332823</color>
-    <color name="outline_strong">#4A3A33</color>
+    <color name="md_outline">#7A6256</color>
+    <color name="md_outline_variant">#6B5449</color>
+    <color name="outline_strong">#82685C</color>
     <color name="md_background">#15100E</color>
     <color name="md_on_background">#F7F0EB</color>
     <color name="md_inverse_surface">#F7F0EB</color>
@@ -50,6 +50,7 @@
     <color name="secondary">#C9B8AE</color>
     <color name="secondary_dark">#2A1810</color>
     <color name="accent">#FF8A65</color>
+    <color name="on_accent">#3B0D00</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
     <color name="text_primary">#F7F0EB</color>
@@ -68,6 +69,8 @@
     <!-- Overlay tints -->
     <color name="scrim_overlay">#99000000</color>
     <color name="accent_container">#5A2418</color>
+    <color name="overlay_disabled_image">#B315100E</color>
+    <color name="overlay_sold_out">#B32C221E</color>
 
     <!-- Orders screen tokens -->
     <color name="sidebar_bg">#14100E</color>

@@ -66,6 +66,7 @@ public class OrderConfirmFragment extends DialogFragment {
     private double cashReceived;
     private boolean paid;
     private boolean working;
+    private Call<ApiResponse<Order>> paymentCall;
 
     private String passedCustomer = "";
     private String passedDiscount = "0";
@@ -178,27 +179,25 @@ public class OrderConfirmFragment extends DialogFragment {
             binding.itemCountText.setText(getString(R.string.item_count, count));
         });
         viewModel.getSubmitting().observe(getViewLifecycleOwner(), submitting -> {
-            boolean isSubmitting = Boolean.TRUE.equals(submitting);
-            binding.progressBar.setVisibility(isSubmitting ? View.VISIBLE : View.GONE);
-            binding.proceedButton.setEnabled(!isSubmitting);
-            binding.proceedButton.setAlpha(isSubmitting ? 0.6f : 1f);
-            binding.cancelButton.setEnabled(!isSubmitting);
-            binding.qrCard.setClickable(!isSubmitting);
-            binding.cardCard.setClickable(!isSubmitting);
-            binding.cashCard.setClickable(!isSubmitting);
+            if (binding == null) return;
+            setBusy(Boolean.TRUE.equals(submitting) || working);
         });
         viewModel.getConfirmedOrder().observe(getViewLifecycleOwner(), order -> {
-            if (order != null) {
+            if (order != null && !paid && binding != null) {
                 confirmedOrder = order;
                 updatePaymentInfo();
                 updateSummary();
-                doPay(confirmedOrder);
+                working = false;
+                doPay(confirmedOrder, true);
             }
         });
         viewModel.getError().observe(getViewLifecycleOwner(), message -> {
+            if (binding == null) return;
             if (message == null || message.isEmpty()) {
                 binding.errorText.setVisibility(View.GONE);
             } else {
+                working = false;
+                setBusy(false);
                 binding.errorText.setText(message);
                 binding.errorText.setVisibility(View.VISIBLE);
             }
@@ -273,10 +272,10 @@ public class OrderConfirmFragment extends DialogFragment {
         String orderNo = confirmedOrder != null ? confirmedOrder.getOrderNo() : "";
         String info;
         if (confirmedOrder != null) {
-            info = String.format("Order : %s\nTotal : %s",
-                    orderNo, CurrencyUtils.formatRp(confirmedOrder.getGrandTotal()));
+            info = getString(R.string.order_total_info, orderNo,
+                    CurrencyUtils.formatRp(confirmedOrder.getGrandTotal()));
         } else {
-            info = String.format("Total : %s", CurrencyUtils.formatRp(total));
+            info = getString(R.string.total_info, CurrencyUtils.formatRp(total));
         }
         binding.paymentOrderInfoText.setText(info);
         binding.cashTotalText.setText(CurrencyUtils.formatRp(total));
@@ -331,8 +330,9 @@ public class OrderConfirmFragment extends DialogFragment {
     }
 
     private void onPay() {
+        if (working || paid) return;
         if (confirmedOrder != null) {
-            doPay(confirmedOrder);
+            doPay(confirmedOrder, false);
             return;
         }
 
@@ -345,62 +345,66 @@ public class OrderConfirmFragment extends DialogFragment {
         }
 
         working = true;
-        binding.progressBar.setVisibility(View.VISIBLE);
-        binding.cancelButton.setEnabled(false);
-        binding.proceedButton.setEnabled(false);
-        binding.qrCard.setClickable(false);
-        binding.cardCard.setClickable(false);
-        binding.cashCard.setClickable(false);
-
+        setBusy(true);
         viewModel.confirmOrder(customer, discount, remark, passedOrderType);
     }
 
-    private void doPay(Order order) {
+    private void doPay(Order order, boolean continuation) {
+        if ((working && !continuation) || paid) return;
         if (selectedPayment == PAYMENT_CASH && cashReceived < order.getGrandTotal()) {
             Toast.makeText(requireContext(), getString(R.string.insufficient_cash), Toast.LENGTH_SHORT).show();
+            working = false;
+            setBusy(false);
             return;
         }
 
         working = true;
-        setButtonsEnabled(false);
-        binding.progressBar.setVisibility(View.VISIBLE);
+        setBusy(true);
 
-        ApiClient.orderService().payOrder(new PaymentRequest(order.getId(), selectedPayment))
-                .enqueue(new Callback<ApiResponse<Order>>() {
-                    @Override
-                    public void onResponse(Call<ApiResponse<Order>> call, Response<ApiResponse<Order>> response) {
-                        working = false;
-                        binding.progressBar.setVisibility(View.GONE);
-                        setButtonsEnabled(true);
-                        if (response.isSuccessful() && response.body() != null && response.body().getData() != null) {
-                            Order paidOrder = response.body().getData();
-                            printReceipt(paidOrder);
-                            paid = true;
-                            if (listener != null) listener.onOrderCompleted(paidOrder);
-                            dismiss();
-                        } else {
-                            error("Payment failed: HTTP " + response.code());
-                        }
-                    }
+        paymentCall = ApiClient.orderService().payOrder(new PaymentRequest(order.getId(), selectedPayment));
+        paymentCall.enqueue(new Callback<ApiResponse<Order>>() {
+            @Override
+            public void onResponse(Call<ApiResponse<Order>> call, Response<ApiResponse<Order>> response) {
+                if (call.isCanceled() || !isAdded() || binding == null) return;
+                working = false;
+                setBusy(false);
+                if (response.isSuccessful() && response.body() != null && response.body().getData() != null) {
+                    Order paidOrder = response.body().getData();
+                    paid = true;
+                    printReceipt(paidOrder);
+                    if (listener != null) listener.onOrderCompleted(paidOrder);
+                    dismiss();
+                } else {
+                    error(getString(R.string.payment_failed_http, response.code()));
+                }
+            }
 
-                    @Override
-                    public void onFailure(Call<ApiResponse<Order>> call, Throwable t) {
-                        working = false;
-                        binding.progressBar.setVisibility(View.GONE);
-                        setButtonsEnabled(true);
-                        error("Network error: " + t.getMessage());
-                    }
-                });
+            @Override
+            public void onFailure(Call<ApiResponse<Order>> call, Throwable t) {
+                if (call.isCanceled() || !isAdded() || binding == null) return;
+                working = false;
+                setBusy(false);
+                error(getString(R.string.network_error_message,
+                        t.getMessage() == null ? "" : t.getMessage()));
+            }
+        });
     }
 
-    private void setButtonsEnabled(boolean enabled) {
-        binding.proceedButton.setEnabled(enabled);
-        binding.cancelButton.setEnabled(enabled);
-        binding.qrCard.setClickable(enabled);
-        binding.cardCard.setClickable(enabled);
-        binding.cashCard.setClickable(enabled);
-        binding.clearButton.setEnabled(enabled);
-        binding.exactButton.setEnabled(enabled);
+    private void setBusy(boolean busy) {
+        if (binding == null) return;
+        binding.progressBar.setVisibility(busy ? View.VISIBLE : View.GONE);
+        binding.proceedButton.setEnabled(!busy);
+        binding.cancelButton.setEnabled(!busy);
+        binding.backButton.setEnabled(!busy);
+        binding.qrCard.setClickable(!busy);
+        binding.cardCard.setClickable(!busy);
+        binding.cashCard.setClickable(!busy);
+        binding.clearButton.setEnabled(!busy);
+        binding.exactButton.setEnabled(!busy);
+        for (int i = 0; i < binding.cashGrid.getChildCount(); i++) {
+            binding.cashGrid.getChildAt(i).setEnabled(!busy);
+        }
+        setCancelable(!busy);
     }
 
     private void printReceipt(Order paidOrder) {
@@ -453,6 +457,10 @@ public class OrderConfirmFragment extends DialogFragment {
 
     @Override
     public void onDestroyView() {
+        if (paymentCall != null) {
+            paymentCall.cancel();
+            paymentCall = null;
+        }
         super.onDestroyView();
         binding = null;
     }

@@ -768,7 +768,7 @@
                                     android:layout_height="44dp"
                                     android:layout_weight="1"
                                     android:text="EXACT"
-                                    android:textColor="@color/white"
+                                    android:textColor="@color/on_accent"
                                     android:textSize="13sp"
                                     android:stateListAnimator="@animator/button_press"
                                     app:backgroundTint="@color/accent"
@@ -856,7 +856,7 @@
             android:enabled="true"
             android:minWidth="160dp"
             android:text="@string/pay"
-            android:textColor="@color/white"
+            android:textColor="@color/on_accent"
             android:textSize="@dimen/text_button"
             android:stateListAnimator="@animator/button_press"
             app:backgroundTint="@color/accent" />

@@ -11,7 +11,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        app:layout_constraintGuide_percent="0.66" />
+        app:layout_constraintGuide_percent="0.60" />
 
     <!-- Vertical category rail -->
     <LinearLayout
@@ -61,7 +61,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        app:layout_constraintGuide_percent="0.16" />
+        app:layout_constraintGuide_percent="0.22" />
 
     <!-- Product area: search bar, category title and adaptive product grid -->
     <LinearLayout
@@ -602,13 +602,13 @@
                     android:layout_weight="1.5"
                     android:minHeight="48dp"
                     android:text="@string/confirm"
-                    android:textColor="@color/white"
+                    android:textColor="@color/on_accent"
                     android:stateListAnimator="@animator/button_press"
                     app:backgroundTint="@color/accent"
                     app:icon="@drawable/ic_check_circle"
                     app:iconGravity="textStart"
                     app:iconPadding="6dp"
-                    app:iconTint="@color/white" />
+                    app:iconTint="@color/on_accent" />
             </LinearLayout>
 
             <ProgressBar

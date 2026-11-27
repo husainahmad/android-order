@@ -183,7 +183,7 @@
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
                     app:iconSize="18dp"
-                    app:iconTint="@color/white" />
+                    app:iconTint="@color/on_accent" />
             </LinearLayout>
 
             <!-- Variant info as text, e.g. "Hot / Ice" -->

@@ -64,6 +64,8 @@ public class PaymentDialog extends DialogFragment {
     private OnPaymentSuccessListener listener;
     private OnPaymentDismissedListener dismissedListener;
     private boolean paid;
+    private boolean working;
+    private Call<ApiResponse<Order>> paymentCall;
     private double cashReceived;
     private int selectedPayment = PAYMENT_CASH;
 
@@ -291,35 +293,64 @@ public class PaymentDialog extends DialogFragment {
         binding.cashChangeText.setText(CurrencyUtils.formatRp(change));
     }
 
+    private void setViewsEnabled(ViewGroup group, boolean enabled) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            group.getChildAt(i).setEnabled(enabled);
+        }
+    }
+
+    private void setBusy(boolean busy) {
+        working = busy;
+        if (binding == null || order == null) return;
+        binding.progressBar.setVisibility(busy ? View.VISIBLE : View.GONE);
+        binding.payButton.setEnabled(!busy);
+        binding.payButton.setText(busy ? getString(R.string.payment_processing)
+                : getString(R.string.pay_amount, CurrencyUtils.formatRp(order.getGrandTotal())));
+        binding.cancelButton.setEnabled(!busy);
+        binding.closeButton.setEnabled(!busy);
+        binding.exactButton.setEnabled(!busy);
+        binding.backspaceButton.setEnabled(!busy);
+        setViewsEnabled(binding.paymentMethodGroup, !busy);
+        setViewsEnabled(binding.cashGrid, !busy);
+        if (binding.quickAmountScroll.getChildAt(0) instanceof ViewGroup) {
+            setViewsEnabled((ViewGroup) binding.quickAmountScroll.getChildAt(0), !busy);
+        }
+        setCancelable(!busy);
+    }
+
     private void onPay() {
+        if (working || paid || !isAdded() || order == null) return;
         if (selectedPayment == PAYMENT_CASH && cashReceived < order.getGrandTotal()) {
             Toast.makeText(requireContext(), getString(R.string.insufficient_cash), Toast.LENGTH_SHORT).show();
             return;
         }
 
-        binding.payButton.setEnabled(false);
-        ApiClient.orderService().payOrder(new PaymentRequest(order.getId(), selectedPayment))
-                .enqueue(new Callback<ApiResponse<Order>>() {
-                    @Override
-                    public void onResponse(Call<ApiResponse<Order>> call, Response<ApiResponse<Order>> response) {
-                        binding.payButton.setEnabled(true);
-                        if (response.isSuccessful() && response.body() != null && response.body().getData() != null) {
-                            Order paidOrder = response.body().getData();
-                            printReceipt(paidOrder);
-                            paid = true;
-                            if (listener != null) listener.onPaymentSuccess(paidOrder);
-                            dismiss();
-                        } else {
-                            error("Payment failed: HTTP " + response.code());
-                        }
-                    }
+        setBusy(true);
+        paymentCall = ApiClient.orderService().payOrder(new PaymentRequest(order.getId(), selectedPayment));
+        paymentCall.enqueue(new Callback<ApiResponse<Order>>() {
+            @Override
+            public void onResponse(Call<ApiResponse<Order>> call, Response<ApiResponse<Order>> response) {
+                if (call.isCanceled() || !isAdded() || binding == null) return;
+                setBusy(false);
+                if (response.isSuccessful() && response.body() != null && response.body().getData() != null) {
+                    Order paidOrder = response.body().getData();
+                    paid = true;
+                    printReceipt(paidOrder);
+                    if (listener != null) listener.onPaymentSuccess(paidOrder);
+                    dismiss();
+                } else {
+                    error(getString(R.string.payment_failed_http, response.code()));
+                }
+            }
 
-                    @Override
-                    public void onFailure(Call<ApiResponse<Order>> call, Throwable t) {
-                        binding.payButton.setEnabled(true);
-                        error("Network error: " + t.getMessage());
-                    }
-                });
+            @Override
+            public void onFailure(Call<ApiResponse<Order>> call, Throwable t) {
+                if (call.isCanceled() || !isAdded() || binding == null) return;
+                setBusy(false);
+                error(getString(R.string.network_error_message,
+                        t.getMessage() == null ? "" : t.getMessage()));
+            }
+        });
     }
 
     private void printReceipt(Order paidOrder) {
@@ -372,6 +403,10 @@ public class PaymentDialog extends DialogFragment {
 
     @Override
     public void onDestroyView() {
+        if (paymentCall != null) {
+            paymentCall.cancel();
+            paymentCall = null;
+        }
         super.onDestroyView();
         binding = null;
     }

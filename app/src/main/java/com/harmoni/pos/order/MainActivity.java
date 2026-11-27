@@ -202,18 +202,23 @@ public class MainActivity extends LocalizedActivity {
                 // Only confirm when at start destination (no fragment back stack)
                 androidx.navigation.NavController navController =
                         androidx.navigation.Navigation.findNavController(MainActivity.this, R.id.nav_host_fragment);
-                if (navController.getCurrentDestination() != null
-                        && navController.getCurrentDestination().getId() != R.id.nav_order_pager
-                        && navController.getCurrentDestination().getId() != R.id.nav_login) {
-                    // Let NavController handle inner back stack / dialogs
-                    setEnabled(false);
-                    getOnBackPressedDispatcher().onBackPressed();
-                    setEnabled(true);
-                    return;
+                if (navController.getCurrentDestination() != null) {
+                    int destination = navController.getCurrentDestination().getId();
+                    if (destination == R.id.nav_order_pager) {
+                        finish();
+                        return;
+                    }
+                    if (destination != R.id.nav_login) {
+                        // Let NavController handle inner back stack / dialogs
+                        setEnabled(false);
+                        getOnBackPressedDispatcher().onBackPressed();
+                        setEnabled(true);
+                        return;
+                    }
                 }
                 new com.google.android.material.dialog.MaterialAlertDialogBuilder(MainActivity.this)
                         .setTitle(R.string.app_name)
-                        .setMessage("Are you sure you want to exit the app?")
+                        .setMessage(R.string.exit_confirmation_message)
                         .setPositiveButton(R.string.close, (d, w) -> finish())
                         .setNegativeButton(R.string.cancel, null)
                         .show();

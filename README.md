@@ -13,9 +13,9 @@ The default server is `http://10.0.2.2:8080/` (Android emulator alias for the ho
 - **Order lifecycle**: confirm `POST /api/v1/order` with `Idempotency-Key`, pay `PUT /api/v1/order`, void `PUT /api/v1/order/{id}/void`, and browse paged/filterable order history.
 - **Payments and printing**: cash, QR and card payment selection, receipt/settlement printing to network, Bluetooth or USB printers.
 - **Reports**: settlement, sales, daily and order-volume dialogs backed by `/api/v1/reports/**`.
-- **Settings**: server host/port, HTTP vs HTTPS, printer type and address, app language (English, Indonesian or system) and logout.
+- **Settings**: server host/port, HTTP vs HTTPS, printer type and address, device address, app language (English, Indonesian or system) and logout.
 
-The menu service also exposes `GET /api/v1/devices/configuration?address=...` for device-specific configuration by globally unique live address. This client does not consume that endpoint yet.
+The device address is entered manually and stored in `device_prefs`; it can be set by double-tapping the logo on the sign-in screen or from **Settings**. After credentials and user profile load successfully, sign-in calls `GET /api/v1/devices/configuration?address=...`; sign-in is rejected if the address is missing or not registered, and tokens are cleared on validation failure.
 
 ## Tech stack
 
@@ -48,7 +48,7 @@ app/src/main/java/com/harmoni/pos/order/
 └── util/                            # currency, time, images, receipts, language, cache, UI helpers
 ```
 
-Navigation starts at `nav_login` and moves to `nav_order_pager` on success (`app/src/main/res/navigation/mobile_navigation.xml`).
+Navigation starts at `nav_login` and moves to `nav_order_pager` only when the configured device mode is `QUICK_ORDER`; other modes are routed to `nav_unsupported_mode` (`app/src/main/res/navigation/mobile_navigation.xml`).
 
 ## Backend contract
 
@@ -57,11 +57,13 @@ All Retrofit services are created by `ApiClient` and share one base URL from `Co
 | Service | Source | Endpoints |
 | --- | --- | --- |
 | Auth | `data/remote/AuthService.java`, `TokenManager.java` | `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh-token` |
-| Menu | `data/remote/MenuService.java` | `GET /api/v1/category/tier`, `GET /api/v1/product/category/{id}/price[/page]`, `GET /api/v1/product/{id}/customization`, `GET /api/v1/user/{username}` |
+| Menu | `data/remote/MenuService.java` | `GET /api/v1/category/tier`, `GET /api/v1/product/category/{id}/price[/page]`, `GET /api/v1/product/{id}/customization`, `GET /api/v1/user/{username}`, `GET /api/v1/devices/configuration?address={address}` |
 | Order | `data/remote/OrderService.java` | `GET /api/v1/order[/page]`, `POST /api/v1/order`, `PUT /api/v1/order`, `PUT /api/v1/order/{id}/void`, `GET /api/v1/reports/{settlement,sales,daily,order-volume}` |
 | Customer | `data/remote/CustomerService.java` | `GET /api/v1/customers`, `POST /api/v1/customers` |
 
 `Authorization: Bearer <accessToken>` is added to every non-auth request. Auth endpoints are excluded from the token interceptor and from session-expiry logout handling.
+
+The device configuration response returns the mode-specific fields plus `deviceMode`. The app uses `deviceMode` to allow only `QUICK_ORDER` devices into the POS; `CASHIER_POS`, `TABLE_ORDER`, and `SELF_ORDER_KIOSK` are blocked with an unsupported-mode screen. When `deviceMode` is absent, the app infers it from the configuration shape for backward compatibility.
 
 ## Local state
 
@@ -70,6 +72,7 @@ All Retrofit services are created by `ApiClient` and share one base URL from `Co
 | `server_prefs` | gateway host, port and `useHttps`; changing it resets cached Retrofit clients |
 | `pos_secure_prefs` | encrypted access/refresh tokens and cached user/store/chain/brand profile; falls back to `pos_prefs` when the device keystore is unavailable |
 | `printer_prefs` | selected printer type, network address/port, Bluetooth MAC or USB device name |
+| `device_prefs` | manually entered unique device address and validated device mode, verified against the menu service after login |
 | `perm_prefs` | remembers that Bluetooth permission was already requested |
 | `JsonCache` | cache files under the app cache dir for categories and products |
 

@@ -23,9 +23,9 @@
     <color name="md_on_surface">#3A2620</color>
     <color name="md_surface_variant">#EDE0DB</color>
     <color name="md_on_surface_variant">#7A5E54</color>
-    <color name="md_outline">#E6D3CB</color>
-    <color name="md_outline_variant">#E6D3CB</color>
-    <color name="outline_strong">#D9C2B8</color>
+    <color name="md_outline">#9C8073</color>
+    <color name="md_outline_variant">#BFA495</color>
+    <color name="outline_strong">#8A6E62</color>
     <color name="md_background">#FCF6F3</color>
     <color name="md_on_background">#3A2620</color>
     <color name="md_inverse_surface">#3E2A25</color>
@@ -50,6 +50,7 @@
     <color name="secondary">#7A5E54</color>
     <color name="secondary_dark">#3E2A25</color>
     <color name="accent">#B23F20</color>
+    <color name="on_accent">#FFFFFF</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
     <color name="text_primary">#3A2620</color>
@@ -59,7 +60,7 @@
     <color name="bg_white">#FFFFFF</color>
     <color name="row_even">#FFFFFF</color>
     <color name="row_odd">#FCF6F3</color>
-    <color name="status_confirmed">#B26A00</color>
+    <color name="status_confirmed">#8A5000</color>
     <color name="status_paid">#2E7D4F</color>
     <color name="status_void">#A32D2D</color>
     <color name="blue_action">#7A5E54</color>
@@ -68,6 +69,8 @@
     <!-- Overlay tints -->
     <color name="scrim_overlay">#66000000</color>
     <color name="accent_container">#F6D9D0</color>
+    <color name="overlay_disabled_image">#E6FFFFFF</color>
+    <color name="overlay_sold_out">#B3EDE0DB</color>
 
     <!-- Orders screen tokens -->
     <color name="sidebar_bg">#2B2422</color>
