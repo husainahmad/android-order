@@ -8,5 +8,4 @@ public class Category {
     public int getId() { return id; }
     public String getName() { return name == null ? "" : name; }
     public int getIconRes() { return iconRes; }
-    public void setIconRes(int iconRes) { this.iconRes = iconRes; }
 }

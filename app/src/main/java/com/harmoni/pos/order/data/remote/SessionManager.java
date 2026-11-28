@@ -47,10 +47,6 @@ public final class SessionManager {
         MAIN.postDelayed(() -> PENDING.set(false), RESET_DELAY_MS);
     }
 
-    public static void notifyForbidden() {
-        notifySessionExpired("Access denied (403)");
-    }
-
     /** Call after UI has handled the event to allow next burst immediately. */
     public static void onHandled() {
         EXPIRED_EVENT.setValue(null);
@@ -64,14 +60,5 @@ public final class SessionManager {
         PENDING.set(false);
         MAIN.removeCallbacksAndMessages(null);
         EXPIRED_EVENT.setValue(null);
-    }
-
-    /** Convenience: post on main thread with explicit message. */
-    public static void notifyOnMain(@NonNull String message) {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            notifySessionExpired(message);
-        } else {
-            MAIN.post(() -> notifySessionExpired(message));
-        }
     }
 }

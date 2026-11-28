@@ -16,15 +16,15 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
-import com.harmoni.pos.order.data.remote.ApiClient;
-import com.harmoni.pos.order.data.remote.SessionManager;
-import com.harmoni.pos.order.data.remote.TokenManager;
-import com.harmoni.pos.order.databinding.ActivityMainBinding;
 import com.harmoni.pos.order.print.PrinterManager;
+import com.harmoni.pos.order.ui.ComposeRootKt;
+import com.harmoni.pos.order.ui.theme.ThemeController;
 
+import dagger.hilt.android.AndroidEntryPoint;
+
+@AndroidEntryPoint
 public class MainActivity extends LocalizedActivity {
 
     private ActivityResultLauncher<String> bluetoothPermissionLauncher;
@@ -65,7 +65,6 @@ public class MainActivity extends LocalizedActivity {
             if (granted) {
                 Toast.makeText(this, getString(R.string.bluetooth_permission_granted), Toast.LENGTH_SHORT).show();
             } else {
-                // reuse same dialog
                 boolean permanentlyDenied = !shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT);
                 String msg = permanentlyDenied
                         ? "Bluetooth permission was denied permanently.\n\nOn Android 12+ this is \"Nearby devices\".\nEnable in: App info → Permissions → Nearby devices → Allow"
@@ -95,72 +94,8 @@ public class MainActivity extends LocalizedActivity {
         super.onCreate(savedInstanceState);
         initBluetoothLauncher();
         enableEdgeToEdge();
-        ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
-        setContentView(binding.getRoot());
-        // Edge-to-edge: apply system bar insets once to avoid double handling (no duplicate UiUtils)
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, insets) -> {
-            androidx.core.graphics.Insets nav = insets.getInsets(
-                    androidx.core.view.WindowInsetsCompat.Type.systemBars());
-            androidx.core.graphics.Insets cutout = insets.getInsets(
-                    androidx.core.view.WindowInsetsCompat.Type.displayCutout());
-            int left = Math.max(nav.left, cutout.left);
-            int right = Math.max(nav.right, cutout.right);
-            v.setPadding(left, nav.top, right, nav.bottom);
-            return androidx.core.view.WindowInsetsCompat.CONSUMED;
-        });
-        setupExitConfirmation();
+        ComposeRootKt.installAppUi(this);
         ensureBluetoothPermissionIfNeeded();
-        observeSessionExpired();
-    }
-
-    private void observeSessionExpired() {
-        SessionManager.getSessionExpiredEvent().observe(this, message -> {
-            if (message == null || message.isEmpty()) return;
-            // Throttle guard already in SessionManager; consume event
-            // Avoid navigating if already on login – just reset throttle
-            androidx.navigation.NavController navController;
-            try {
-                navController = androidx.navigation.Navigation.findNavController(this, R.id.nav_host_fragment);
-            } catch (Exception e) {
-                SessionManager.onHandled();
-                return;
-            }
-            if (navController.getCurrentDestination() != null
-                    && navController.getCurrentDestination().getId() == R.id.nav_login) {
-                SessionManager.onHandled();
-                return;
-            }
-            // Ensure tokens are cleared and Retrofit caches are dropped
-            try {
-                TokenManager.clearTokens();
-            } catch (Exception ignored) {}
-            ApiClient.reset();
-
-            boolean isForbidden = message.contains("403");
-            String title = isForbidden ? getString(R.string.session_forbidden_title) : getString(R.string.session_expired_title);
-            String body = isForbidden ? getString(R.string.session_forbidden_body) : getString(R.string.session_expired_body);
-
-            new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                    .setTitle(title)
-                    .setMessage(body)
-                    .setCancelable(false)
-                    .setPositiveButton(R.string.login, (d, w) -> {
-                        SessionManager.onHandled();
-                        try {
-                            // Use global action – pops order_pager backstack
-                            navController.navigate(R.id.action_order_pager_to_login);
-                        } catch (Exception e) {
-                            // Fallback if current destination is not order_pager (e.g. deep fragment)
-                            try {
-                                navController.navigate(R.id.nav_login);
-                            } catch (Exception ignored) {}
-                        }
-                    })
-                    .show();
-            // Keep PENDING throttled for 2s (SessionManager auto-resets), consume event
-            // Don't call onHandled() immediately – let dialog callback do it to avoid race;
-            // but also schedule fallback reset for dismiss without button (back press blocked anyway)
-        });
     }
 
     @Override
@@ -193,49 +128,16 @@ public class MainActivity extends LocalizedActivity {
         bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT);
     }
 
-
-
-    private void setupExitConfirmation() {
-        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                // Only confirm when at start destination (no fragment back stack)
-                androidx.navigation.NavController navController =
-                        androidx.navigation.Navigation.findNavController(MainActivity.this, R.id.nav_host_fragment);
-                if (navController.getCurrentDestination() != null) {
-                    int destination = navController.getCurrentDestination().getId();
-                    if (destination == R.id.nav_order_pager) {
-                        finish();
-                        return;
-                    }
-                    if (destination != R.id.nav_login) {
-                        // Let NavController handle inner back stack / dialogs
-                        setEnabled(false);
-                        getOnBackPressedDispatcher().onBackPressed();
-                        setEnabled(true);
-                        return;
-                    }
-                }
-                new com.google.android.material.dialog.MaterialAlertDialogBuilder(MainActivity.this)
-                        .setTitle(R.string.app_name)
-                        .setMessage(R.string.exit_confirmation_message)
-                        .setPositiveButton(R.string.close, (d, w) -> finish())
-                        .setNegativeButton(R.string.cancel, null)
-                        .show();
-            }
-        });
-    }
-
     private void enableEdgeToEdge() {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
         getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         if (controller != null) {
-            controller.setAppearanceLightNavigationBars(false); // white icons on dark nav bar (md_inverse_surface bg via insets)
-            controller.setAppearanceLightStatusBars(false); // light icons on the dark top frame
+            boolean dark = ThemeController.INSTANCE.isDarkNow();
+            controller.setAppearanceLightNavigationBars(!dark);
+            controller.setAppearanceLightStatusBars(!dark);
         }
-        // Navigation bar scrim handled by theme + insets, not window color (fixes overdraw)
     }
 
     @Override

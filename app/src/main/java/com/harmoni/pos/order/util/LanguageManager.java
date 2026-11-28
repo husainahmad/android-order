@@ -3,7 +3,6 @@ package com.harmoni.pos.order.util;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
-import android.content.res.Resources;
 import android.os.Build;
 
 import java.util.Locale;
@@ -96,16 +95,4 @@ public final class LanguageManager {
         return base.createConfigurationContext(config);
     }
 
-    /** Pins resources for the given context in place. Used by dialogs created from a context. */
-    public static void applyToResources(Resources resources, Context context) {
-        if (resources == null) return;
-        Locale locale = resolveLocale(context);
-        Configuration config = new Configuration(resources.getConfiguration());
-        config.setLocale(locale);
-        config.setLayoutDirection(locale);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            config.setLocales(new android.os.LocaleList(locale));
-        }
-        resources.updateConfiguration(config, resources.getDisplayMetrics());
-    }
 }

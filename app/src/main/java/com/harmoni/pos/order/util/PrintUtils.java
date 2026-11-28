@@ -7,7 +7,6 @@ import com.harmoni.pos.order.data.model.Order;
 import com.harmoni.pos.order.data.model.OrderCustomizationLine;
 import com.harmoni.pos.order.data.model.OrderDetail;
 import com.harmoni.pos.order.data.model.OrderDetailSku;
-import com.harmoni.pos.order.data.model.Settlement;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -157,32 +156,6 @@ public final class PrintUtils {
             appendInfo(sb, "Order", order.getOrderNo());
             appendInfo(sb, "Type", order.getServiceTypeName());
         }
-        sb.append(divider()).append('\n');
-        return sb.toString();
-    }
-
-    public static String buildSettlementText(Settlement settlement) {
-        if (settlement == null) return "";
-
-        StringBuilder sb = new StringBuilder();
-
-        sb.append(center("KOPI HARMONI")).append('\n');
-        sb.append(center("SETTLEMENT")).append('\n');
-        sb.append(divider()).append('\n');
-
-        sb.append(labelAmount("Total Orders", String.valueOf(settlement.getTotalOrders()))).append('\n');
-        sb.append(labelAmount("Total Sales", CurrencyUtils.formatRp2(settlement.getTotalSales()))).append('\n');
-        sb.append(labelAmount("Total Discount", CurrencyUtils.formatRp2(settlement.getTotalDiscounts()))).append('\n');
-        sb.append(labelAmount("Total Tax", CurrencyUtils.formatRp2(settlement.getTotalTax()))).append('\n');
-        sb.append(labelAmount("Net Sales", CurrencyUtils.formatRp2(settlement.getTotalNetSales()))).append('\n');
-
-        if (settlement.getPaymentBreakdown() != null && !settlement.getPaymentBreakdown().isEmpty()) {
-            sb.append(divider()).append('\n');
-            for (Map.Entry<String, Double> entry : settlement.getPaymentBreakdown().entrySet()) {
-                sb.append(labelAmount(entry.getKey(), CurrencyUtils.formatRp2(entry.getValue()))).append('\n');
-            }
-        }
-
         sb.append(divider()).append('\n');
         return sb.toString();
     }

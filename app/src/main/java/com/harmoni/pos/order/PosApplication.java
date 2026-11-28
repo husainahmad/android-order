@@ -8,7 +8,11 @@ import com.harmoni.pos.order.data.remote.DeviceAddressManager;
 import com.harmoni.pos.order.data.remote.DeviceModeManager;
 import com.harmoni.pos.order.data.remote.TokenManager;
 import com.harmoni.pos.order.print.PrinterManager;
+import com.harmoni.pos.order.ui.theme.ThemeController;
 
+import dagger.hilt.android.HiltAndroidApp;
+
+@HiltAndroidApp
 public class PosApplication extends Application {
 
     // No static instance leak. Use context.getApplicationContext() via DI / AndroidViewModel.
@@ -19,6 +23,8 @@ public class PosApplication extends Application {
     public void onCreate() {
         super.onCreate();
         instance = this;
+        ThemeController.INSTANCE.init(this);
+        ThemeController.INSTANCE.applyNightMode();
         TokenManager.init(this);
         ConfigManager.init(this);
         DeviceAddressManager.init(this);

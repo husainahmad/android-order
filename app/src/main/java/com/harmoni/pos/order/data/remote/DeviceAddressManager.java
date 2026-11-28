@@ -33,10 +33,6 @@ public final class DeviceAddressManager {
         return value == null ? "" : value.trim();
     }
 
-    public static boolean hasAddress() {
-        return !get().isEmpty();
-    }
-
     public static void save(@Nullable String address) {
         SharedPreferences p = prefs;
         if (p == null) return;

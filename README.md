@@ -1,6 +1,6 @@
 # android-order
 
-Harmoni POS Android is the landscape tablet checkout client for the Harmoni POS platform. It is a native Android app (single `MainActivity`, Jetpack Navigation, fragments and dialogs) that talks to the gateway at `http://<host>:<port>/api/v1/**`; it does not connect to any database directly.
+Harmoni POS Android is the landscape tablet checkout client for the Harmoni POS platform. It is a native Android app (single `MainActivity` hosting a Compose `NavHost`) that talks to the gateway at `http://<host>:<port>/api/v1/**`; it does not connect to any database directly.
 
 The default server is `http://10.0.2.2:8080/` (Android emulator alias for the host machine and the gateway's default port). On a physical tablet, set the server host/port in **Settings**.
 
@@ -19,36 +19,44 @@ The device address is entered manually and stored in `device_prefs`; it can be s
 
 ## Tech stack
 
-- Java sources targeting Java 8 (`VERSION_1_8`); Android Gradle Plugin 8.5.0 (build with JDK 17).
+- Kotlin + Java sources targeting Java 17; Android Gradle Plugin 8.5.0 (build with JDK 17).
 - `compileSdk` / `targetSdk` 34, `minSdk` 26, landscape, edge-to-edge UI.
 - Gradle Kotlin DSL: root `build.gradle.kts`, `app/build.gradle.kts`, version catalog in `gradle/libs.versions.toml`.
-- AndroidX AppCompat, Material Components, RecyclerView, ConstraintLayout, Navigation Component, Lifecycle ViewModel/LiveData, ViewBinding.
-- Retrofit 2.9 + Gson + OkHttp 4.12 for transport; AndroidX Security Crypto for token storage; Shimmer for loading states.
+- Jetpack Compose (Material 3) UI with an MVVM presentation layer.
+- AndroidX AppCompat, Navigation Compose, Lifecycle ViewModel/StateFlow and Coil for image loading.
+- Hilt dependency injection, Kotlin coroutines/StateFlow and repositories.
+- Retrofit 2.9 + Gson + OkHttp 4.12 for transport; AndroidX Security Crypto for token storage.
 
 ## Code layout
 
 ```text
 app/src/main/java/com/harmoni/pos/order/
 ├── PosApplication.java              # initialises Token/Config/Printer managers
-├── MainActivity.java                # host activity, Bluetooth permission + session expiry
+├── MainActivity.java                # host activity, Bluetooth permission + Compose root
 ├── LocalizedActivity.java           # in-app English/Indonesian locale handling
 ├── data/model/                      # API request/response and cart models
 ├── data/remote/                     # ApiClient, ConfigManager, TokenManager, SessionManager,
 │                                    # AuthService, MenuService, OrderService, CustomerService
-├── data/repository/                 # MenuRepository
-├── ui/login/                        # LoginFragment, LoginViewModel
-├── ui/orderpager/                   # ViewPager shell and multiple order tabs
-├── ui/orderform/                    # catalogue, cart, customer picker, confirm/payment dialogs
-├── ui/orders/                       # order list, filters, detail, settlement
-├── ui/orderdetail/                  # order detail dialog
-├── ui/payment/                      # payment line UI
-├── ui/reports/                      # daily/sales report dialogs and adapters
-├── ui/settings/                     # SettingsDialogFragment
+├── data/repository/                 # Menu, Auth, Device and Order repositories
+├── di/                              # Hilt network and repository modules
+├── ui/theme/                        # Compose Material 3 theme
+├── ui/ComposeRoot.kt                # edge-to-edge Compose root installed by MainActivity
+├── ui/AppNavHost.kt                 # Compose navigation, session dialog, back handling
+├── ui/AppViewModel.kt               # activity-scoped navigation/session events
+├── ui/common/                       # Compose device address dialog
+├── ui/login/                        # LoginScreen, LoginViewModel, UnsupportedDeviceModeScreen
+├── ui/orderpager/                   # Compose tab shell + HorizontalPager for the order tabs
+├── ui/orderform/                    # Compose catalogue, cart, product/customer/preview/confirm dialogs
+├── ui/orders/                       # Compose order list, filters and settlement dialog
+├── ui/orderdetail/                  # Compose order detail dialog
+├── ui/payment/                      # Compose payment dialog + PaymentViewModel
+├── ui/reports/                      # Compose daily/sales report dialogs
+├── ui/settings/                     # Compose settings dialog + SettingsViewModel
 ├── print/PrinterManager.java        # network/Bluetooth/USB printing
-└── util/                            # currency, time, images, receipts, language, cache, UI helpers
+└── util/                            # currency, time, receipts, language, cache helpers
 ```
 
-Navigation starts at `nav_login` and moves to `nav_order_pager` only when the configured device mode is `QUICK_ORDER`; other modes are routed to `nav_unsupported_mode` (`app/src/main/res/navigation/mobile_navigation.xml`).
+Navigation starts on the `login` Compose destination and moves to `order_pager` only when the configured device mode is `QUICK_ORDER`; other modes are routed to `unsupported_mode`. The order workspace (Orders tab plus one tab per open order) is rendered entirely in Compose by `ui/orderpager/OrderPagerScreen.kt`.
 
 ## Backend contract
 

@@ -17,7 +17,5 @@ public class Product {
     public List<Sku> getSkus() { return skus; }
     public ProductImage getProductImage() { return productImage; }
     public String getBadge() { return badge == null ? "" : badge; }
-    public void setBadge(String badge) { this.badge = badge; }
     public boolean isOutOfStock() { return outOfStock; }
-    public void setOutOfStock(boolean outOfStock) { this.outOfStock = outOfStock; }
 }

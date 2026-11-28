@@ -2,7 +2,6 @@ package com.harmoni.pos.order;
 
 import android.content.Context;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.harmoni.pos.order.util.LanguageManager;
@@ -22,10 +21,5 @@ public class LocalizedActivity extends AppCompatActivity {
     /** Recreate the activity after the language changes, so all views pick it up. */
     public void applyLanguageChange() {
         recreate();
-    }
-
-    @NonNull
-    public Context localizedContext() {
-        return LanguageManager.wrap(this);
     }
 }

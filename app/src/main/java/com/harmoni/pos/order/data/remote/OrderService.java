@@ -23,9 +23,6 @@ import retrofit2.http.Query;
 
 public interface OrderService {
 
-    @GET("api/v1/order")
-    Call<ApiResponse<List<Order>>> dailyOrders();
-
     @GET("api/v1/order/page")
     Call<ApiResponse<OrderPageResponse>> dailyOrdersPage(@Query("limit") int limit,
                                                          @Query("beforeId") Integer beforeId);

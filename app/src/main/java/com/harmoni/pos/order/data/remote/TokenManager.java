@@ -136,10 +136,6 @@ public final class TokenManager {
         return requirePrefs().getString(KEY_REFRESH, "");
     }
 
-    public static boolean isLoggedIn() {
-        return prefs != null && !getAccessToken().isEmpty() && !getUsername().isEmpty();
-    }
-
     /**
      * Thread-safe single-flight refresh. Synchronized to prevent N concurrent refresh calls.
      * Sends JSON {"refreshToken": "..."} and parses both camelCase and snake_case responses.
@@ -215,15 +211,6 @@ public final class TokenManager {
                 .remove(KEY_CHAIN_NAME)
                 .remove(KEY_BRAND_ID)
                 .remove(KEY_BRAND_NAME)
-                .apply();
-    }
-
-    /** Clears only auth tokens, keeps cached profile for offline display. */
-    public static void clearAuthOnly() {
-        if (prefs == null) return;
-        requirePrefs().edit()
-                .putString(KEY_ACCESS, "")
-                .putString(KEY_REFRESH, "")
                 .apply();
     }
 

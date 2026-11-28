@@ -1,6 +1,7 @@
 package com.harmoni.pos.order.print;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.bluetooth.BluetoothAdapter;
@@ -18,6 +19,7 @@ import android.hardware.usb.UsbEndpoint;
 import android.hardware.usb.UsbInterface;
 import android.hardware.usb.UsbManager;
 import android.os.Build;
+import androidx.core.content.ContextCompat;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -188,6 +190,7 @@ public class PrinterManager {
         }
     }
 
+    @SuppressLint("MissingPermission")
     private static BluetoothSocketHolder openSocket(BluetoothDevice device) throws Exception {
         android.bluetooth.BluetoothSocket socket =
                 device.createRfcommSocketToServiceRecord(UUID.fromString(SPP_UUID));
@@ -256,11 +259,6 @@ public class PrinterManager {
         return device.getDeviceName();
     }
 
-    public static boolean hasUsbPermission(UsbDevice device) {
-        UsbManager usbManager = (UsbManager) context.getSystemService(Context.USB_SERVICE);
-        return usbManager != null && usbManager.hasPermission(device);
-    }
-
     public static void requestUsbPermission(Activity activity, UsbDevice device,
                                             Runnable onGranted, Runnable onDenied) {
         UsbManager usbManager = (UsbManager) context.getSystemService(Context.USB_SERVICE);
@@ -278,9 +276,12 @@ public class PrinterManager {
             }
         };
         IntentFilter filter = new IntentFilter(ACTION_USB_PERMISSION);
-        activity.registerReceiver(receiver, filter);
+        ContextCompat.registerReceiver(activity, receiver, filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED);
+        Intent permissionIntent = new Intent(ACTION_USB_PERMISSION)
+                .setPackage(context.getPackageName());
         PendingIntent pendingIntent = PendingIntent.getBroadcast(context, 0,
-                new Intent(ACTION_USB_PERMISSION),
+                permissionIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
         usbManager.requestPermission(device, pendingIntent);
     }
@@ -324,6 +325,7 @@ public class PrinterManager {
     // Bluetooth helpers
     // ------------------------------------------------------------------
 
+    @SuppressLint("MissingPermission")
     public static List<BluetoothDevice> getBondedBluetoothDevices() {
         List<BluetoothDevice> result = new ArrayList<>();
         if (!isBluetoothPermissionGranted()) {

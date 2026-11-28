@@ -39,10 +39,6 @@ public class CustomizationSelection {
         return count(optionId, customizationId) > 0;
     }
 
-    public int totalUnits(int customizationId) {
-        return optionIds(customizationId).size();
-    }
-
     /** Adds one unit; a single-choice group replaces whatever it held. */
     public void add(int optionId, ProductCustomization group) {
         int id = group.getCustomizationId();
