@@ -86,7 +86,6 @@ import com.harmoni.pos.order.data.model.ProductPageResponse
 import com.harmoni.pos.order.data.model.Sku
 import com.harmoni.pos.order.data.repository.MenuRepository
 import com.harmoni.pos.order.print.PrinterManager
-import com.harmoni.pos.order.ui.designsystem.PosPromoCard
 import com.harmoni.pos.order.ui.designsystem.PosSegmentedControl
 import com.harmoni.pos.order.ui.designsystem.SegmentOption
 import com.harmoni.pos.order.ui.payment.PaymentViewModel
@@ -102,7 +101,6 @@ fun OrderFormScreen(
     menuState: MenuState,
     onProductClick: (Product) -> Unit,
     onCustomerClick: () -> Unit,
-    onPreviewClick: () -> Unit,
 ) {
     val context = LocalContext.current
     val cart by viewModel.cartFlow.collectAsStateWithLifecycle()
@@ -115,6 +113,7 @@ fun OrderFormScreen(
     val scope = rememberCoroutineScope()
     var localError by remember { mutableStateOf<String?>(null) }
     var showConfirm by remember { mutableStateOf(false) }
+    var showPreview by remember { mutableStateOf(false) }
     var pendingPrint by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(menuState) {
@@ -278,7 +277,7 @@ fun OrderFormScreen(
                 total = total,
                 images = imagesByProduct,
                 onCustomerClick = onCustomerClick,
-                onPreviewClick = onPreviewClick,
+                onPreviewClick = { showPreview = true },
                 onPrintClick = {
                     val text = buildKitchenText()
                     if (cart.isEmpty()) {
@@ -307,6 +306,13 @@ fun OrderFormScreen(
                     .fillMaxHeight(),
             )
         }
+    }
+
+    if (showPreview) {
+        OrderPreviewDialog(
+            cart = cart,
+            onDismiss = { showPreview = false },
+        )
     }
 
     if (showConfirm) {
@@ -391,8 +397,6 @@ private fun CategoryRail(
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
-        PosPromoCard()
     }
 }
 

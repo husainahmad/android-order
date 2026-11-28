@@ -237,7 +237,11 @@ private fun OrdersTable(
         Column(Modifier.fillMaxSize()) {
             TableHeader()
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
-            Box(Modifier.weight(1f)) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
                 if (state.visibleOrders.isNotEmpty()) {
                     LazyColumn(
                         state = listState,

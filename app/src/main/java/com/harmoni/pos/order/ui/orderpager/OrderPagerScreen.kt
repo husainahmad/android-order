@@ -71,7 +71,6 @@ import com.harmoni.pos.order.ui.orderform.CustomerPickerDialogFragment
 import com.harmoni.pos.order.ui.orderform.MenuState
 import com.harmoni.pos.order.ui.orderform.OrderFormScreen
 import com.harmoni.pos.order.ui.orderform.OrderFormViewModel
-import com.harmoni.pos.order.ui.orderform.OrderPreviewDialogFragment
 import com.harmoni.pos.order.ui.orderform.ProductDetailDialog
 import com.harmoni.pos.order.ui.orders.OrdersPage
 import com.harmoni.pos.order.ui.orders.StoreInfoDialog
@@ -338,17 +337,6 @@ private fun OrderFormPage(
                 dialog.show(manager, "customer_picker")
             }
         },
-        onPreviewClick = {
-            val tab = viewModel.activeTabFlow.value
-            activity?.supportFragmentManager?.let { manager ->
-                OrderPreviewDialogFragment.newInstance(
-                    tab?.customer.orEmpty(),
-                    tab?.discount ?: "0",
-                    tab?.remark.orEmpty(),
-                    tab?.orderType ?: 1,
-                ).show(manager, "order_preview")
-            }
-        },
     )
 }
 
@@ -514,7 +502,6 @@ private fun rememberNetworkOnline(): Boolean {
 
 @Composable
 private fun rememberPrinterReady(): Boolean {
-    val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var ready by remember { mutableStateOf(isPrinterReady()) }
     DisposableEffect(lifecycleOwner) {

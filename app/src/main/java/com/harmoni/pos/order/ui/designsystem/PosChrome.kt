@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -260,41 +259,5 @@ fun PosSegmentedControl(
                 }
             }
         }
-    }
-}
-
-@Composable
-fun PosPromoCard(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(132.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                ),
-            )
-            .padding(14.dp),
-    ) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                text = stringResource(R.string.promo_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onPrimary,
-            )
-        }
-        Icon(
-            painter = painterResource(R.drawable.ic_logo_cup),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.35f),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .size(56.dp),
-        )
     }
 }

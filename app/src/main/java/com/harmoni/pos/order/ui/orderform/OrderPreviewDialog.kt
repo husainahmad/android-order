@@ -1,12 +1,6 @@
 package com.harmoni.pos.order.ui.orderform
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
-import android.view.Window
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,90 +19,51 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.DialogFragment
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.CartItem
-import com.harmoni.pos.order.ui.theme.KopiHarmoniTheme
 import com.harmoni.pos.order.util.CurrencyUtils
 
-class OrderPreviewDialogFragment : DialogFragment() {
-
-    private val viewModel: OrderFormViewModel by lazy {
-        ViewModelProvider(requireActivity())[OrderFormViewModel::class.java]
-    }
-
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?,
-    ): View = ComposeView(requireContext()).apply {
-        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-        val formViewModel = viewModel
-        setContent {
-            val cart by formViewModel.cartFlow.collectAsStateWithLifecycle()
-            KopiHarmoniTheme {
-                OrderPreviewScreen(
-                    cart = cart,
-                    onDismiss = { dismiss() },
-                )
-            }
-        }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        val window: Window = dialog?.window ?: return
-        val width = minOf(
-            (resources.displayMetrics.widthPixels * 0.85f).toInt(),
-            (560 * resources.displayMetrics.density).toInt(),
+@Composable
+fun OrderPreviewDialog(
+    cart: List<CartItem>,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = true,
+        ),
+    ) {
+        OrderPreviewScreen(
+            cart = cart,
+            onDismiss = onDismiss,
+            modifier = Modifier.fillMaxWidth(0.85f),
         )
-        window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
-        window.setBackgroundDrawableResource(android.R.color.transparent)
-    }
-
-    companion object {
-        private const val ARG_CUSTOMER = "arg_customer"
-        private const val ARG_DISCOUNT = "arg_discount"
-        private const val ARG_NOTE = "arg_note"
-        private const val ARG_ORDER_TYPE = "arg_order_type"
-
-        @JvmStatic
-        fun newInstance(
-            customer: String,
-            discount: String,
-            note: String,
-            orderType: Int,
-        ): OrderPreviewDialogFragment = OrderPreviewDialogFragment().apply {
-            arguments = Bundle().apply {
-                putString(ARG_CUSTOMER, customer)
-                putString(ARG_DISCOUNT, discount)
-                putString(ARG_NOTE, note)
-                putInt(ARG_ORDER_TYPE, orderType)
-            }
-        }
     }
 }
 
 @Composable
-private fun OrderPreviewScreen(cart: List<CartItem>, onDismiss: () -> Unit) {
+private fun OrderPreviewScreen(
+    cart: List<CartItem>,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val groups = remember(cart) { cart.groupBy { it.productId } }
     val itemCount = cart.sumOf { it.quantity }
     val subtotal = cart.sumOf { it.lineTotal }
 
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(max = 540.dp),
         shape = RoundedCornerShape(20.dp),
