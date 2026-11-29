@@ -10,15 +10,29 @@ public class OrderRequest {
     private String remark;
     private List<OrderDetailRequest> orderDetails;
     private String discount;
+    private Integer tableId;
 
     public OrderRequest(int storeServiceTypesId, String customerName, int customerId,
                         String remark, List<OrderDetailRequest> orderDetails, String discount) {
         this(storeServiceTypesId, customerName, customerId, "", remark, orderDetails, discount);
     }
 
+    public OrderRequest(Integer tableId, int storeServiceTypesId, String customerName, int customerId,
+                        String remark, List<OrderDetailRequest> orderDetails, String discount) {
+        this(tableId, storeServiceTypesId, customerName, customerId, "", remark, orderDetails, discount);
+    }
+
     public OrderRequest(int storeServiceTypesId, String customerName, int customerId,
                         String customerPhone, String remark,
                         List<OrderDetailRequest> orderDetails, String discount) {
+        this(null, storeServiceTypesId, customerName, customerId, customerPhone, remark,
+                orderDetails, discount);
+    }
+
+    public OrderRequest(Integer tableId, int storeServiceTypesId, String customerName, int customerId,
+                        String customerPhone, String remark,
+                        List<OrderDetailRequest> orderDetails, String discount) {
+        this.tableId = tableId;
         this.storeServiceTypesId = storeServiceTypesId;
         this.customerName = customerName;
         this.customerId = customerId;
@@ -35,4 +49,5 @@ public class OrderRequest {
     public String getRemark() { return remark; }
     public List<OrderDetailRequest> getOrderDetails() { return orderDetails; }
     public String getDiscount() { return discount; }
+    public Integer getTableId() { return tableId; }
 }

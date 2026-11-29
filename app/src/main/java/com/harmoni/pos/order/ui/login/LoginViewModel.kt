@@ -3,6 +3,7 @@ package com.harmoni.pos.order.ui.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.harmoni.pos.order.R
+import com.harmoni.pos.order.data.model.DeviceConfiguration
 import com.harmoni.pos.order.data.remote.DeviceAddressManager
 import com.harmoni.pos.order.data.remote.DeviceModeManager
 import com.harmoni.pos.order.data.remote.TokenManager
@@ -96,6 +97,14 @@ class LoginViewModel @Inject constructor(
                     MenuRepository.prefetchCategories()
                     _state.update { it.copy(isLoading = false, error = null) }
                     _events.send(LoginEvent.LoggedIn)
+                }
+
+                is DeviceValidation.TableOrder -> {
+                    MenuRepository.onAuthenticated(username)
+                    MenuRepository.prefetchCategories()
+                    DeviceModeManager.save(DeviceConfiguration.MODE_TABLE_ORDER)
+                    _state.update { it.copy(isLoading = false, error = null) }
+                    _events.send(LoginEvent.TableOrderMode)
                 }
 
                 DeviceValidation.MissingAddress -> {

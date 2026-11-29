@@ -237,6 +237,11 @@ public final class TokenManager {
         return v != null ? v : "";
     }
 
+    public static int getStoreId() {
+        if (prefs == null) return 0;
+        return requirePrefs().getInt(KEY_STORE_ID, 0);
+    }
+
     @NonNull
     public static String getStoreName() {
         if (prefs == null) return "";

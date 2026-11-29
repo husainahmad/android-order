@@ -80,6 +80,7 @@ import com.harmoni.pos.order.ui.theme.LoginGradientStart
 fun LoginRoute(
     viewModel: LoginViewModel,
     onLoggedIn: () -> Unit,
+    onTableOrderMode: () -> Unit,
     onUnsupportedMode: (String) -> Unit,
     onNeedsDeviceAddress: () -> Unit,
 ) {
@@ -89,6 +90,7 @@ fun LoginRoute(
         viewModel.events.collect { event ->
             when (event) {
                 LoginEvent.LoggedIn -> onLoggedIn()
+                LoginEvent.TableOrderMode -> onTableOrderMode()
                 is LoginEvent.UnsupportedMode -> onUnsupportedMode(event.mode)
                 LoginEvent.NeedsDeviceAddress -> onNeedsDeviceAddress()
             }

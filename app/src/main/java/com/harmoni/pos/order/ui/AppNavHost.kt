@@ -34,7 +34,9 @@ import com.harmoni.pos.order.ui.common.DeviceAddressDialogFragment
 import com.harmoni.pos.order.ui.login.LoginRoute
 import com.harmoni.pos.order.ui.login.LoginViewModel
 import com.harmoni.pos.order.ui.login.UnsupportedDeviceModeScreen
+import com.harmoni.pos.order.ui.orderfromtable.OrderFromTableRoute
 import com.harmoni.pos.order.ui.orderpager.OrderPagerRoute
+import com.harmoni.pos.order.ui.tableselection.TableSelectionRoute
 import com.harmoni.pos.order.util.findFragmentActivity
 
 @Composable
@@ -76,6 +78,9 @@ fun AppNavHost(
     }
     BackHandler(enabled = currentRoute == Routes.Login) { showExitDialog = true }
     BackHandler(enabled = currentRoute == Routes.OrderPager) { activity?.finish() }
+    BackHandler(enabled = currentRoute == Routes.TableSelection) {
+        appViewModel.navigateToLogin()
+    }
 
     if (showExitDialog) {
         AlertDialog(
@@ -114,6 +119,11 @@ fun AppNavHost(
                         popUpTo(Routes.Login) { inclusive = true }
                     }
                 },
+                onTableOrderMode = {
+                    navController.navigate(Routes.TableSelection) {
+                        popUpTo(Routes.Login) { inclusive = true }
+                    }
+                },
                 onUnsupportedMode = { mode ->
                     navController.navigate(Routes.unsupportedMode(mode))
                 },
@@ -134,6 +144,37 @@ fun AppNavHost(
                 mode = entry.arguments?.getString(Routes.ModeArg).orEmpty(),
                 onChangeDeviceAddress = showDeviceAddress,
                 onBackToSignIn = { navController.popBackStack() },
+            )
+        }
+
+        composable(Routes.TableSelection) {
+            TableSelectionRoute(
+                onBackToLogin = {
+                    TokenManager.clearTokens()
+                    appViewModel.navigateToLogin()
+                },
+                onAddOrder = { tableId -> navController.navigate(Routes.tableOrder(tableId)) },
+                onViewOrder = { tableId -> navController.navigate(Routes.tableOrder(tableId)) },
+            )
+        }
+
+        composable(
+            route = Routes.TableOrder,
+            arguments = listOf(
+                navArgument(Routes.TableOrderArg) {
+                    type = NavType.IntType
+                    defaultValue = -1
+                },
+            ),
+        ) { entry ->
+            OrderFromTableRoute(
+                tableId = entry.arguments?.getInt(Routes.TableOrderArg) ?: -1,
+                onBack = { navController.popBackStack() },
+                onLogout = {
+                    TokenManager.clearTokens()
+                    MenuRepository.clearCache()
+                    appViewModel.navigateToLogin()
+                },
             )
         }
 
@@ -214,8 +255,12 @@ private fun NavHostController.navigateToLogin() {
 private object Routes {
     const val Login = "login"
     const val OrderPager = "order_pager"
+    const val TableSelection = "table_selection"
+    const val TableOrderArg = "tableId"
+    const val TableOrder = "table_order/{$TableOrderArg}"
     const val ModeArg = "mode"
     const val UnsupportedMode = "unsupported_mode/{$ModeArg}"
 
     fun unsupportedMode(mode: String): String = "unsupported_mode/${Uri.encode(mode)}"
+    fun tableOrder(tableId: Int): String = "table_order/$tableId"
 }

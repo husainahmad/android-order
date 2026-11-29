@@ -17,6 +17,9 @@ public class Order implements Serializable {
     private OrderPayment orderPayment;
     private List<OrderDetail> orderDetails;
     private int storeServiceTypesId;
+    private Integer tableId;
+    private String tableName;
+    private int guestCount;
 
     public int getId() { return id; }
     public String getOrderNo() { return orderNo == null ? "" : orderNo; }
@@ -31,6 +34,9 @@ public class Order implements Serializable {
     public OrderPayment getOrderPayment() { return orderPayment; }
     public List<OrderDetail> getOrderDetails() { return orderDetails; }
     public int getStoreServiceTypesId() { return storeServiceTypesId; }
+    public Integer getTableId() { return tableId; }
+    public String getTableName() { return tableName == null ? "" : tableName; }
+    public int getGuestCount() { return guestCount; }
 
     public String getServiceTypeName() {
         return storeServiceTypesId == 3 ? "Takeaway" : "Dine In";

@@ -3,6 +3,7 @@ package com.harmoni.pos.order.data.remote;
 import com.harmoni.pos.order.data.model.ApiResponse;
 import com.harmoni.pos.order.data.model.DailyReportRow;
 import com.harmoni.pos.order.data.model.Order;
+import com.harmoni.pos.order.data.model.OrderItemsRequest;
 import com.harmoni.pos.order.data.model.OrderPageResponse;
 import com.harmoni.pos.order.data.model.OrderRequest;
 import com.harmoni.pos.order.data.model.OrderVolume;
@@ -33,6 +34,9 @@ public interface OrderService {
     @POST("api/v1/order")
     Call<ApiResponse<Order>> confirmOrder(@Body OrderRequest request,
                                           @Header("Idempotency-Key") String idempotencyKey);
+
+    @POST("api/v1/order/items")
+    Call<ApiResponse<Order>> appendOrderItems(@Body OrderItemsRequest request);
 
     @PUT("api/v1/order")
     Call<ApiResponse<Order>> payOrder(@Body PaymentRequest request);

@@ -148,6 +148,10 @@ public final class ApiClient {
         return getOrderRetrofit().create(OrderService.class);
     }
 
+    public static TableService tableService() {
+        return getOrderRetrofit().create(TableService.class);
+    }
+
     public static CustomerService customerService() {
         return getCustomerRetrofit().create(CustomerService.class);
     }

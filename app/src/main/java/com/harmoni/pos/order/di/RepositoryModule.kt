@@ -6,6 +6,8 @@ import com.harmoni.pos.order.data.repository.DefaultDeviceRepository
 import com.harmoni.pos.order.data.repository.DefaultOrderRepository
 import com.harmoni.pos.order.data.repository.DeviceRepository
 import com.harmoni.pos.order.data.repository.OrderRepository
+import com.harmoni.pos.order.data.repository.DefaultTableRepository
+import com.harmoni.pos.order.data.repository.TableRepository
 import com.harmoni.pos.order.util.AndroidStringProvider
 import com.harmoni.pos.order.util.StringProvider
 import dagger.Binds
@@ -25,6 +27,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindOrderRepository(impl: DefaultOrderRepository): OrderRepository
+
+    @Binds
+    abstract fun bindTableRepository(impl: DefaultTableRepository): TableRepository
 
     @Binds
     abstract fun bindStringProvider(impl: AndroidStringProvider): StringProvider

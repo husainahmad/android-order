@@ -9,6 +9,7 @@ import javax.inject.Inject
 
 sealed interface DeviceValidation {
     data object QuickOrder : DeviceValidation
+    data class TableOrder(val tableIds: List<Int>) : DeviceValidation
     data class Unsupported(val mode: String) : DeviceValidation
     data object MissingAddress : DeviceValidation
     data class Failure(
@@ -36,11 +37,16 @@ class DefaultDeviceRepository @Inject constructor(
                     val configuration = body.getData()
                         ?: return@fold DeviceValidation.Failure(null, "", false)
                     val mode = configuration.resolveMode()
-                    if (DeviceConfiguration.MODE_QUICK_ORDER == mode) {
-                        DeviceModeManager.save(mode)
-                        DeviceValidation.QuickOrder
-                    } else {
-                        DeviceValidation.Unsupported(mode)
+                    when (mode) {
+                        DeviceConfiguration.MODE_QUICK_ORDER -> {
+                            DeviceModeManager.save(mode)
+                            DeviceValidation.QuickOrder
+                        }
+                        DeviceConfiguration.MODE_TABLE_ORDER -> {
+                            DeviceModeManager.save(mode)
+                            DeviceValidation.TableOrder(configuration.getTableIds())
+                        }
+                        else -> DeviceValidation.Unsupported(mode)
                     }
                 },
                 onFailure = { throwable ->

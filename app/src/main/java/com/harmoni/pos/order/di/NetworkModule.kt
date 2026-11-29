@@ -5,6 +5,7 @@ import com.harmoni.pos.order.data.remote.AuthService
 import com.harmoni.pos.order.data.remote.CustomerService
 import com.harmoni.pos.order.data.remote.MenuService
 import com.harmoni.pos.order.data.remote.OrderService
+import com.harmoni.pos.order.data.remote.TableService
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,6 +23,9 @@ object NetworkModule {
 
     @Provides
     fun provideOrderService(): OrderService = ApiClient.orderService()
+
+    @Provides
+    fun provideTableService(): TableService = ApiClient.tableService()
 
     @Provides
     fun provideCustomerService(): CustomerService = ApiClient.customerService()
