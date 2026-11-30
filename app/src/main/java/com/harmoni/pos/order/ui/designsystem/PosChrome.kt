@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -167,6 +169,33 @@ fun PosThemeToggle(
 }
 
 @Composable
+fun PosThemeIcon(
+    dark: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val icon = if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode
+    val description = stringResource(
+        if (dark) R.string.switch_to_light_theme else R.string.switch_to_dark_theme,
+    )
+    Box(
+        modifier = modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .clickable(onClick = onToggle),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
 fun PosBottomBar(
     dashboardSelected: Boolean,
     onDashboard: () -> Unit,
@@ -174,6 +203,58 @@ fun PosBottomBar(
     dark: Boolean,
     onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    PosFooterRow(modifier) {
+        PosBottomItem(
+            iconRes = R.drawable.ic_report_daily,
+            label = stringResource(R.string.dashboard),
+            selected = dashboardSelected,
+            onClick = onDashboard,
+        )
+        Spacer(Modifier.width(24.dp))
+        PosBottomItem(
+            iconRes = R.drawable.ic_settings,
+            label = stringResource(R.string.menu_settings),
+            selected = false,
+            onClick = onSettings,
+        )
+        Spacer(Modifier.weight(1f))
+        PosThemeToggle(dark = dark, onToggle = onToggleTheme)
+    }
+}
+
+@Composable
+fun PosSettingsFooter(
+    onSettings: () -> Unit,
+    dark: Boolean,
+    onToggleTheme: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PosFooterRow(modifier) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .clickable(onClick = onSettings),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_settings),
+                contentDescription = stringResource(R.string.menu_settings),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        PosThemeIcon(dark = dark, onToggle = onToggleTheme)
+    }
+}
+
+@Composable
+private fun PosFooterRow(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth()) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -184,23 +265,8 @@ fun PosBottomBar(
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PosBottomItem(
-                iconRes = R.drawable.ic_report_daily,
-                label = stringResource(R.string.dashboard),
-                selected = dashboardSelected,
-                onClick = onDashboard,
-            )
-            Spacer(Modifier.width(24.dp))
-            PosBottomItem(
-                iconRes = R.drawable.ic_settings,
-                label = stringResource(R.string.menu_settings),
-                selected = false,
-                onClick = onSettings,
-            )
-            Spacer(Modifier.weight(1f))
-            PosThemeToggle(dark = dark, onToggle = onToggleTheme)
-        }
+            content = content,
+        )
     }
 }
 

@@ -55,7 +55,7 @@ public class PrinterManager {
 
     private static final String ACTION_USB_PERMISSION = "com.harmoni.pos.order.USB_PERMISSION";
     private static final String SPP_UUID = "00001101-0000-1000-8000-00805F9B34FB";
-    private static final int DEFAULT_NETWORK_PORT = 9100;
+    public static final int DEFAULT_NETWORK_PORT = 9100;
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());

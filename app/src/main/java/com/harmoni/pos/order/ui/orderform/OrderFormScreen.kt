@@ -91,6 +91,7 @@ import com.harmoni.pos.order.ui.designsystem.SegmentOption
 import com.harmoni.pos.order.ui.payment.PaymentViewModel
 import com.harmoni.pos.order.ui.theme.LocalPosExtraColors
 import com.harmoni.pos.order.util.CurrencyUtils
+import com.harmoni.pos.order.util.Pagination
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -206,7 +207,7 @@ fun OrderFormScreen(
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
             .collect { lastIndex ->
                 if (menuState.hasMore && !menuState.loadingMore &&
-                    lastIndex >= filtered.size - 8
+                    lastIndex >= filtered.size - Pagination.PREFETCH_DISTANCE
                 ) {
                     menuState.loadNextPage()
                 }
@@ -217,7 +218,7 @@ fun OrderFormScreen(
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
             .collect { lastIndex ->
                 if (menuState.hasMore && !menuState.loadingMore &&
-                    lastIndex >= filtered.size - 8
+                    lastIndex >= filtered.size - Pagination.PREFETCH_DISTANCE
                 ) {
                     menuState.loadNextPage()
                 }
@@ -1484,7 +1485,7 @@ class MenuState(private val repository: MenuRepository) {
         repository.getProductsPage(
             categoryId,
             if (reset) null else nextCursor,
-            50,
+            Pagination.PAGE_SIZE,
             object : MenuRepository.RepositoryCallback<ProductPageResponse> {
                 override fun onSuccess(page: ProductPageResponse) {
                     if (categoryId != selectedCategoryId) return

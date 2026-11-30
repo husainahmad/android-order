@@ -52,6 +52,7 @@ import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.OrderCustomizationLine
 import com.harmoni.pos.order.data.model.OrderDetailSku
+import com.harmoni.pos.order.data.model.PaymentMethods
 import com.harmoni.pos.order.ui.common.OrderStatusBadge
 import com.harmoni.pos.order.util.CurrencyUtils
 import com.harmoni.pos.order.util.PrintUtils
@@ -190,7 +191,7 @@ private fun OrderDetailHeader(
     order: Order,
     onClose: () -> Unit,
 ) {
-    val typeLabel = if ("Takeaway".equals(order.getServiceTypeName(), ignoreCase = true)) {
+    val typeLabel = if (Order.SERVICE_TYPE_TAKEAWAY_NAME.equals(order.getServiceTypeName(), ignoreCase = true)) {
         stringResource(R.string.takeaway)
     } else {
         stringResource(R.string.dine_in)
@@ -235,7 +236,7 @@ private fun OrderDetailHeader(
 private fun OrderSummaryCard(order: Order) {
     val customer = order.getCustomerName().trim().ifEmpty { stringResource(R.string.walk_in) }
     val method = order.getPaymentName()
-    val payment = if ("QR".equals(method, ignoreCase = true)) {
+    val payment = if (PaymentMethods.PAYMENT_QR.equals(method, ignoreCase = true)) {
         stringResource(R.string.payment_qris)
     } else {
         method

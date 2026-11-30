@@ -12,6 +12,7 @@ import com.harmoni.pos.order.data.model.OrderDetailSkuRequest
 import com.harmoni.pos.order.data.model.OrderItemsRequest
 import com.harmoni.pos.order.data.model.OrderRequest
 import com.harmoni.pos.order.data.model.Product
+import com.harmoni.pos.order.data.model.TableIdentity
 import com.harmoni.pos.order.data.model.ProductCustomization
 import com.harmoni.pos.order.data.model.SelectedCustomization
 import com.harmoni.pos.order.data.model.Sku
@@ -33,6 +34,7 @@ import retrofit2.Response
 data class OrderFromTableUiState(
     val table: DiningTable? = null,
     val activeOrderId: Int? = null,
+    val activeOrderResolved: Boolean = false,
     val previousOrders: List<Order> = emptyList(),
     val runningTotal: Double = 0.0,
     val cart: List<CartItem> = emptyList(),
@@ -59,7 +61,7 @@ class OrderFromTableViewModel @Inject constructor(
     private val _state = MutableStateFlow(OrderFromTableUiState())
     val state: StateFlow<OrderFromTableUiState> = _state.asStateFlow()
 
-    private val tableId: Int = savedStateHandle.get<Int>(TABLE_ID_ARG) ?: -1
+    private val tableId: Int = savedStateHandle.get<Int>(TableIdentity.ARG) ?: TableIdentity.INVALID_ID
     private val cart = ArrayList<CartItem>()
     private val customizationsByProductId = HashMap<Int, List<ProductCustomization>>()
     private var idempotencyKey = UUID.randomUUID().toString()
@@ -73,7 +75,7 @@ class OrderFromTableViewModel @Inject constructor(
             _state.update { it.copy(error = "Invalid table") }
             return
         }
-        _state.update { it.copy(error = null) }
+        _state.update { it.copy(error = null, activeOrderResolved = false) }
         viewModelScope.launch {
             val tableResult = tableRepository.loadTable(tableId)
             val table = tableResult.getOrNull()
@@ -84,23 +86,41 @@ class OrderFromTableViewModel @Inject constructor(
                 return@launch
             }
 
-            val ordersResult = tableRepository.loadTableOrders(tableId)
-            val orders = ordersResult.getOrNull().orEmpty()
-            val activeOrderId = table.activeOrderId
-                ?: orders.filter { !it.isVoid() }.maxByOrNull { it.id }?.id
-            val runningTotal = if (table.runningTotal > 0.0) {
-                table.runningTotal
-            } else {
-                orders.filter { !it.isVoid() }.sumOf { it.grandTotal }
-            }
-            _state.update {
-                it.copy(
-                    table = table,
-                    activeOrderId = activeOrderId,
-                    previousOrders = orders,
-                    runningTotal = runningTotal,
-                )
-            }
+            orderRepository.loadTableOrders(table.id.toString()).fold(
+                onSuccess = { response ->
+                    val orders = response.orders
+                    val activeOrders = orders.filter { it.isOutstanding() }
+                    val activeOrderId = activeOrders.maxByOrNull { it.id }?.id
+                    _state.update {
+                        it.copy(
+                            table = table,
+                            activeOrderId = activeOrderId,
+                            activeOrderResolved = true,
+                            previousOrders = orders,
+                            runningTotal = response.runningTotal,
+                            error = null,
+                        )
+                    }
+                },
+                onFailure = { throwable ->
+                    val activeOrderId = table.activeOrderId
+                    val detail = throwable.message?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""
+                    _state.update {
+                        it.copy(
+                            table = table,
+                            activeOrderId = activeOrderId,
+                            activeOrderResolved = activeOrderId != null,
+                            previousOrders = emptyList(),
+                            runningTotal = 0.0,
+                            error = if (activeOrderId == null) {
+                                "Could not load table orders$detail; cannot tell whether this is a new order"
+                            } else {
+                                "Could not load table orders$detail; using the active order from the table"
+                            },
+                        )
+                    }
+                },
+            )
         }
     }
 
@@ -191,7 +211,7 @@ class OrderFromTableViewModel @Inject constructor(
 
     fun clearNewItems() {
         cart.clear()
-        _state.update { it.copy(error = null, lastSentOrder = null) }
+        invalidatePendingOrder()
     }
 
     fun setCustomer(value: String) {
@@ -205,6 +225,10 @@ class OrderFromTableViewModel @Inject constructor(
             _state.update { it.copy(error = "Table is not loaded") }
             return
         }
+        if (!snapshot.activeOrderResolved) {
+            _state.update { it.copy(error = "Could not load table orders; retry before sending items") }
+            return
+        }
         if (cart.isEmpty()) {
             _state.update { it.copy(error = "Cart is empty") }
             return
@@ -212,19 +236,20 @@ class OrderFromTableViewModel @Inject constructor(
 
         _state.update { it.copy(submitting = true, error = null) }
         val details = buildDetails()
-        val newTotal = cart.sumOf { it.lineTotal }
         val activeOrderId = snapshot.activeOrderId
         viewModelScope.launch {
             val result = if (activeOrderId == null) {
                 orderRepository.createOrder(
                     OrderRequest(
                         tableId,
-                        1,
+                        tableId.toString(),
+                        OrderRequest.SERVICE_TYPE_DINE_IN,
                         snapshot.customer,
-                        -1,
+                        OrderRequest.NO_CUSTOMER_ID,
+                        "",
                         "",
                         details,
-                        "0",
+                        OrderRequest.NO_DISCOUNT,
                     ),
                     idempotencyKey,
                 )
@@ -236,14 +261,15 @@ class OrderFromTableViewModel @Inject constructor(
                 onSuccess = { order ->
                     cart.clear()
                     idempotencyKey = UUID.randomUUID().toString()
-                    _state.update {
-                        it.copy(
+                    val runningTotal = orderRepository.loadRunningTotal(tableId.toString())
+                        .getOrNull()
+                    _state.update { state ->
+                        val orders = state.previousOrders.filter { item -> item.id != order.id } + order
+                        state.copy(
                             activeOrderId = order.id.takeIf { id -> id > 0 } ?: activeOrderId,
-                            runningTotal = if (order.grandTotal > 0.0) {
-                                order.grandTotal
-                            } else {
-                                it.runningTotal + maxOf(0.0, newTotal)
-                            },
+                            activeOrderResolved = true,
+                            previousOrders = orders,
+                            runningTotal = runningTotal ?: state.runningTotal,
                             cart = emptyList(),
                             submitting = false,
                             error = null,
@@ -297,9 +323,5 @@ class OrderFromTableViewModel @Inject constructor(
     private fun invalidatePendingOrder() {
         idempotencyKey = UUID.randomUUID().toString()
         _state.update { it.copy(cart = cart.map { item -> item.copy() }, error = null, lastSentOrder = null) }
-    }
-
-    private companion object {
-        const val TABLE_ID_ARG = "tableId"
     }
 }

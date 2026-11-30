@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,7 +56,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.harmoni.pos.order.R
-import com.harmoni.pos.order.data.model.Customer
 import com.harmoni.pos.order.data.model.Product
 import com.harmoni.pos.order.data.model.ProductCustomization
 import com.harmoni.pos.order.data.model.SelectedCustomization
@@ -67,16 +67,15 @@ import com.harmoni.pos.order.ui.designsystem.PosBottomBar
 import com.harmoni.pos.order.ui.designsystem.PosBrandMark
 import com.harmoni.pos.order.ui.designsystem.PosUserAvatar
 import com.harmoni.pos.order.ui.designsystem.StatusIndicator
-import com.harmoni.pos.order.ui.orderform.CustomerPickerDialogFragment
 import com.harmoni.pos.order.ui.orderform.MenuState
 import com.harmoni.pos.order.ui.orderform.OrderFormScreen
 import com.harmoni.pos.order.ui.orderform.OrderFormViewModel
 import com.harmoni.pos.order.ui.orderform.ProductDetailDialog
+import com.harmoni.pos.order.ui.orderform.showCustomerPicker
 import com.harmoni.pos.order.ui.orders.OrdersPage
 import com.harmoni.pos.order.ui.orders.StoreInfoDialog
 import com.harmoni.pos.order.ui.payment.PaymentViewModel
-import com.harmoni.pos.order.ui.settings.SettingsDialog
-import com.harmoni.pos.order.ui.settings.SettingsViewModel
+import com.harmoni.pos.order.ui.settings.rememberSettingsLauncher
 import com.harmoni.pos.order.ui.theme.ThemeController
 import com.harmoni.pos.order.util.findFragmentActivity
 import kotlinx.coroutines.launch
@@ -86,15 +85,14 @@ fun OrderPagerRoute(
     onLogout: () -> Unit,
     viewModel: OrderFormViewModel = hiltViewModel(),
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val tabs by viewModel.tabsFlow.collectAsStateWithLifecycle()
     val activeId by viewModel.activeTabIdFlow.collectAsStateWithLifecycle()
     val dark by ThemeController.isDark.collectAsState()
     val pagerState = rememberPagerState(initialPage = 0) { tabs.size + 1 }
     val scope = rememberCoroutineScope()
     var tabToClose by remember { mutableStateOf<OrderFormViewModel.OrderTab?>(null) }
-    var showSettings by remember { mutableStateOf(false) }
-    val settingsViewModel: SettingsViewModel = hiltViewModel()
+    val openSettings = rememberSettingsLauncher(onLogout)
     val username = remember { TokenManager.getUsername().orEmpty() }
 
     val online = rememberNetworkOnline()
@@ -262,20 +260,9 @@ fun OrderPagerRoute(
         PosBottomBar(
             dashboardSelected = pagerState.currentPage == 0,
             onDashboard = { scope.launch { pagerState.scrollToPage(0) } },
-            onSettings = { showSettings = true },
+            onSettings = openSettings,
             dark = dark,
             onToggleTheme = { ThemeController.toggle(context) },
-        )
-    }
-
-    if (showSettings) {
-        SettingsDialog(
-            viewModel = settingsViewModel,
-            onDismiss = { showSettings = false },
-            onLogout = {
-                showSettings = false
-                onLogout()
-            },
         )
     }
 
@@ -309,7 +296,7 @@ private fun OrderFormPage(
     viewModel: OrderFormViewModel,
     menuState: MenuState,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val activity = remember(context) { context.findFragmentActivity() }
     val paymentViewModel: PaymentViewModel = hiltViewModel(key = "payment-$tabId")
 
@@ -321,21 +308,11 @@ private fun OrderFormPage(
             openProduct(viewModel, product, activity?.supportFragmentManager)
         },
         onCustomerClick = {
-            activity?.supportFragmentManager?.let { manager ->
-                val dialog = CustomerPickerDialogFragment()
-                dialog.setOnCustomerListener(
-                    object : CustomerPickerDialogFragment.OnCustomerListener {
-                        override fun onSelect(customer: Customer) {
-                            viewModel.selectCustomer(customer)
-                        }
-
-                        override fun onClear() {
-                            viewModel.clearCustomer()
-                        }
-                    },
-                )
-                dialog.show(manager, "customer_picker")
-            }
+            showCustomerPicker(
+                manager = activity?.supportFragmentManager,
+                onSelect = { customer -> viewModel.selectCustomer(customer) },
+                onClear = { viewModel.clearCustomer() },
+            )
         },
     )
 }
@@ -471,7 +448,7 @@ private fun PagerTab(
 
 @Composable
 private fun rememberNetworkOnline(): Boolean {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     var online by remember { mutableStateOf(isOnline(context)) }
     DisposableEffect(context) {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager

@@ -3,6 +3,10 @@ package com.harmoni.pos.order.data.model;
 import java.util.List;
 
 public class OrderRequest {
+    public static final int SERVICE_TYPE_DINE_IN = 1;
+    public static final int NO_CUSTOMER_ID = -1;
+    public static final String NO_DISCOUNT = "0";
+
     private int storeServiceTypesId;
     private String customerName;
     private int customerId;
@@ -11,6 +15,7 @@ public class OrderRequest {
     private List<OrderDetailRequest> orderDetails;
     private String discount;
     private Integer tableId;
+    private String tableNumber;
 
     public OrderRequest(int storeServiceTypesId, String customerName, int customerId,
                         String remark, List<OrderDetailRequest> orderDetails, String discount) {
@@ -32,7 +37,15 @@ public class OrderRequest {
     public OrderRequest(Integer tableId, int storeServiceTypesId, String customerName, int customerId,
                         String customerPhone, String remark,
                         List<OrderDetailRequest> orderDetails, String discount) {
+        this(tableId, null, storeServiceTypesId, customerName, customerId, customerPhone,
+                remark, orderDetails, discount);
+    }
+
+    public OrderRequest(Integer tableId, String tableNumber, int storeServiceTypesId,
+                        String customerName, int customerId, String customerPhone, String remark,
+                        List<OrderDetailRequest> orderDetails, String discount) {
         this.tableId = tableId;
+        this.tableNumber = tableNumber;
         this.storeServiceTypesId = storeServiceTypesId;
         this.customerName = customerName;
         this.customerId = customerId;
@@ -50,4 +63,5 @@ public class OrderRequest {
     public List<OrderDetailRequest> getOrderDetails() { return orderDetails; }
     public String getDiscount() { return discount; }
     public Integer getTableId() { return tableId; }
+    public String getTableNumber() { return tableNumber; }
 }

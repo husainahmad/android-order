@@ -6,6 +6,7 @@ import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.Settlement
 import com.harmoni.pos.order.data.repository.ApiException
 import com.harmoni.pos.order.data.repository.OrderRepository
+import com.harmoni.pos.order.util.Pagination
 import com.harmoni.pos.order.util.TimeUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -53,7 +54,7 @@ class OrdersViewModel @Inject constructor(
         if (_state.value.isLoading) return
         _state.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            orderRepository.loadOrdersPage(PAGE_SIZE, null).fold(
+            orderRepository.loadOrdersPage(Pagination.PAGE_SIZE, null).fold(
                 onSuccess = { page ->
                     nextCursor = page.getNextCursor()
                     _state.update {
@@ -83,7 +84,7 @@ class OrdersViewModel @Inject constructor(
         if (!current.hasMore || current.isLoadingMore || current.isLoading) return
         _state.update { it.copy(isLoadingMore = true) }
         viewModelScope.launch {
-            orderRepository.loadOrdersPage(PAGE_SIZE, cursor).fold(
+            orderRepository.loadOrdersPage(Pagination.PAGE_SIZE, cursor).fold(
                 onSuccess = { page ->
                     val existing = _state.value.orders
                     val known = existing.mapTo(HashSet()) { it.id }
@@ -155,8 +156,4 @@ class OrdersViewModel @Inject constructor(
             throwable is ApiException -> "$apiPrefix: HTTP ${throwable.code}"
             else -> "Network error: ${throwable.message.orEmpty()}"
         }
-
-    private companion object {
-        const val PAGE_SIZE = 50
-    }
 }

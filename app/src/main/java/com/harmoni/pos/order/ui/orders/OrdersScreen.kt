@@ -328,7 +328,7 @@ private fun OrderRow(
     onClick: () -> Unit,
 ) {
     val customer = order.getCustomerName().trim().ifEmpty { stringResource(R.string.walk_in) }
-    val typeLabel = if ("Takeaway".equals(order.getServiceTypeName(), ignoreCase = true)) {
+    val typeLabel = if (Order.SERVICE_TYPE_TAKEAWAY_NAME.equals(order.getServiceTypeName(), ignoreCase = true)) {
         stringResource(R.string.takeaway)
     } else {
         stringResource(R.string.dine_in)

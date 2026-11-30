@@ -9,6 +9,8 @@
     <string name="menu_settings">Settings</string>
     <string name="pos_brand">POS Harmoni</string>
     <string name="dashboard">Dashboard</string>
+    <string name="switch_to_light_theme">Switch to light theme</string>
+    <string name="switch_to_dark_theme">Switch to dark theme</string>
     <string name="see_all">See All</string>
     <string name="customer_details">Customer &amp; Details</string>
     <string name="type">Type</string>
@@ -97,7 +99,16 @@
     <string name="review_before_pay">Review your order before paying</string>
 
     <string name="server">Server</string>
+    <string name="save_server">Save Server</string>
+    <string name="server_host">Host (e.g. 103.150.197.7)</string>
+    <string name="server_port">Port (default %1$d)</string>
     <string name="printer">Printer</string>
+    <string name="save_printer">Save Printer</string>
+    <string name="usb_printer">USB Printer</string>
+    <string name="test_print">Test Print</string>
+    <string name="printer_address">Address (IP / MAC)</string>
+    <string name="printer_port">Port (network, default %1$d)</string>
+    <string name="unknown">Unknown</string>
     <string name="network">Network</string>
     <string name="bluetooth">Bluetooth</string>
     <string name="usb">USB</string>
@@ -232,8 +243,8 @@
     <string name="merge_table">Merge Table</string>
     <string name="add_order_table">Add Order · %1$s</string>
     <string name="new_items">New items</string>
-    <string name="not_sent_to_kitchen">Not sent to kitchen</string>
     <string name="previous_total">Previous orders</string>
+    <string name="no_order_details">No item details.</string>
     <string name="table_total">Table total</string>
     <string name="cancel_new_items">Cancel New Items</string>
     <string name="send_to_kitchen">Send to Kitchen</string>
@@ -248,4 +259,25 @@
     <string name="table_item_quantity_format">%1$s × %2$d</string>
     <string name="table_item_note_format">Note: %1$s</string>
     <string name="floor_label">Floor</string>
+    <string name="table_bill_title">Bill · %1$s</string>
+    <string name="table_bill_meta">%1$s · %2$d guests · Opened %3$s</string>
+    <string name="table_bill_orders_title">Orders at this table</string>
+    <string name="table_bill_round_time">Round %1$d · %2$s</string>
+    <string name="table_bill_order_ref">ORD-%1$d</string>
+    <string name="table_bill_no_orders">No orders at this table yet.</string>
+    <string name="table_bill_batch_total">Round total</string>
+    <string name="table_bill_item_unit">%1$s × %2$s</string>
+    <string name="table_bill_summary_title">Bill Summary</string>
+    <string name="table_bill_service_charge">Service charge</string>
+    <string name="table_bill_pay">Pay · %1$s</string>
+    <string name="table_bill_payment_method">Choose payment method</string>
+    <string name="table_bill_print">Print Bill</string>
+    <string name="table_bill_split">Split Bill</string>
+    <string name="table_bill_split_order_title">Pay one order</string>
+    <string name="table_bill_split_order">Order %1$d · %2$s</string>
+    <string name="table_bill_discount_amount">Discount amount (Rp)</string>
+    <string name="table_bill_discount_confirm">Apply discount</string>
+    <string name="table_bill_invalid_discount">Enter a discount greater than zero.</string>
+    <string name="table_bill_unfinished">Round %1$d is still being processed. Payment can continue.</string>
+    <string name="table_bill_status_pending">Pending</string>
 </resources>

@@ -14,32 +14,26 @@ data class PosExtraColors(
     val warning: Color,
 )
 
-val LocalPosExtraColors = staticCompositionLocalOf {
-    PosExtraColors(
-        success = Color(0xFF3DBE6B),
-        onSuccess = Color(0xFF06210F),
-        warning = Color(0xFFFFC24D),
-    )
-}
+private val DarkExtraColors = PosExtraColors(
+    success = Color(0xFF3DBE6B),
+    onSuccess = Color(0xFF06210F),
+    warning = Color(0xFFFFC24D),
+)
+
+private val LightExtraColors = PosExtraColors(
+    success = Color(0xFF2E8B57),
+    onSuccess = Color(0xFFFFFFFF),
+    warning = Color(0xFFA86A00),
+)
+
+val LocalPosExtraColors = staticCompositionLocalOf { DarkExtraColors }
 
 @Composable
 fun KopiHarmoniTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val extraColors = if (darkTheme) {
-        PosExtraColors(
-            success = Color(0xFF3DBE6B),
-            onSuccess = Color(0xFF06210F),
-            warning = Color(0xFFFFC24D),
-        )
-    } else {
-        PosExtraColors(
-            success = Color(0xFF2E8B57),
-            onSuccess = Color(0xFFFFFFFF),
-            warning = Color(0xFFA86A00),
-        )
-    }
+    val extraColors = if (darkTheme) DarkExtraColors else LightExtraColors
     CompositionLocalProvider(LocalPosExtraColors provides extraColors) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,

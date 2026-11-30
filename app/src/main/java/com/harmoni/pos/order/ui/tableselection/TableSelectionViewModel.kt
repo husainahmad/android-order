@@ -5,9 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.harmoni.pos.order.data.model.DiningFloor
 import com.harmoni.pos.order.data.model.DiningTable
 import com.harmoni.pos.order.data.remote.TokenManager
+import com.harmoni.pos.order.data.repository.OrderRepository
 import com.harmoni.pos.order.data.repository.TableRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +20,7 @@ import kotlinx.coroutines.launch
 data class TableSelectionUiState(
     val tables: List<DiningTable> = emptyList(),
     val floors: List<DiningFloor> = emptyList(),
+    val orderTotalsByTableId: Map<Int, Double> = emptyMap(),
     val selectedFloorId: Int? = null,
     val selectedTableId: Int? = null,
     val isLoading: Boolean = false,
@@ -45,6 +49,7 @@ private fun DiningTable.belongsTo(floor: DiningFloor): Boolean {
 @HiltViewModel
 class TableSelectionViewModel @Inject constructor(
     private val tableRepository: TableRepository,
+    private val orderRepository: OrderRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TableSelectionUiState())
@@ -92,6 +97,12 @@ class TableSelectionViewModel @Inject constructor(
                 return@launch
             }
 
+            val orderTotals = coroutineScope {
+                tables.map { table ->
+                    async { table.id to loadRunningTotal(table.id) }
+                }.associate { it.await() }
+            }
+
             _state.update { current ->
                 val selectedFloorId = current.selectedFloorId
                     ?.takeIf { id -> floors.any { floor -> floor.id == id } }
@@ -104,6 +115,7 @@ class TableSelectionViewModel @Inject constructor(
                 current.copy(
                     tables = tables,
                     floors = floors,
+                    orderTotalsByTableId = orderTotals,
                     selectedFloorId = selectedFloorId,
                     selectedTableId = selectedTableId,
                     isLoading = false,
@@ -126,10 +138,29 @@ class TableSelectionViewModel @Inject constructor(
 
     fun selectTable(tableId: Int) {
         _state.update { it.copy(selectedTableId = tableId) }
+        refreshTableTotal(tableId)
     }
 
     fun selectedTable(): DiningTable? {
         val id = _state.value.selectedTableId ?: return null
         return _state.value.tables.firstOrNull { it.id == id }
     }
+
+    private fun refreshTableTotal(tableId: Int) {
+        viewModelScope.launch {
+            val runningTotal = loadRunningTotal(tableId)
+            _state.update { current ->
+                if (current.selectedTableId == tableId) {
+                    current.copy(
+                        orderTotalsByTableId = current.orderTotalsByTableId + (tableId to runningTotal),
+                    )
+                } else {
+                    current
+                }
+            }
+        }
+    }
+
+    private suspend fun loadRunningTotal(tableId: Int): Double =
+        orderRepository.loadRunningTotal(tableId.toString()).getOrNull() ?: 0.0
 }

@@ -10,6 +10,9 @@ import com.harmoni.pos.order.data.model.OrderVolume;
 import com.harmoni.pos.order.data.model.PaymentRequest;
 import com.harmoni.pos.order.data.model.SalesReportRow;
 import com.harmoni.pos.order.data.model.Settlement;
+import com.harmoni.pos.order.data.model.TableDiscountRequest;
+import com.harmoni.pos.order.data.model.TableOrdersResponse;
+import com.harmoni.pos.order.data.model.TablePaymentRequest;
 
 import java.util.List;
 
@@ -28,6 +31,9 @@ public interface OrderService {
     Call<ApiResponse<OrderPageResponse>> dailyOrdersPage(@Query("limit") int limit,
                                                          @Query("beforeId") Integer beforeId);
 
+    @GET("api/v1/order/table/{tableNumber}")
+    Call<ApiResponse<TableOrdersResponse>> tableOrders(@Path("tableNumber") String tableNumber);
+
     @POST("api/v1/order")
     Call<ApiResponse<Order>> confirmOrder(@Body OrderRequest request);
 
@@ -40,6 +46,12 @@ public interface OrderService {
 
     @PUT("api/v1/order")
     Call<ApiResponse<Order>> payOrder(@Body PaymentRequest request);
+
+    @PUT("api/v1/order/table/pay")
+    Call<ApiResponse<List<Order>>> payTableOrders(@Body TablePaymentRequest request);
+
+    @POST("api/v1/order/table/discount")
+    Call<ApiResponse<List<Order>>> applyTableDiscount(@Body TableDiscountRequest request);
 
     @PUT("api/v1/order/{id}/void")
     Call<ApiResponse<Object>> voidOrder(@Path("id") int orderId);

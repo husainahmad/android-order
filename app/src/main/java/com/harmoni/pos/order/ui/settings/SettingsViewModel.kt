@@ -23,10 +23,10 @@ data class SettingsUiState(
     val brand: String = "",
     val deviceAddress: String = "",
     val serverHost: String = "",
-    val serverPort: String = "8080",
+    val serverPort: String = ConfigManager.DEFAULT_PORT.toString(),
     val printerType: String = PrinterManager.TYPE_NETWORK,
     val printerAddress: String = "",
-    val printerPort: String = "9100",
+    val printerPort: String = PrinterManager.DEFAULT_NETWORK_PORT.toString(),
     val language: String = LanguageManager.SYSTEM,
     val serverStatus: String = "",
     val printerStatus: String = "",
@@ -68,7 +68,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun saveServer(host: String, portText: String) {
-        val port = portText.toIntOrNull() ?: 8080
+        val port = portText.toIntOrNull() ?: ConfigManager.DEFAULT_PORT
         ConfigManager.save(host.trim(), port)
         ApiClient.reset()
         _state.update {
@@ -84,7 +84,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun savePrinter(type: String, address: String, portText: String) {
-        val port = portText.toIntOrNull() ?: 9100
+        val port = portText.toIntOrNull() ?: PrinterManager.DEFAULT_NETWORK_PORT
         PrinterManager.save(type, address.trim(), port)
         _state.update {
             it.copy(

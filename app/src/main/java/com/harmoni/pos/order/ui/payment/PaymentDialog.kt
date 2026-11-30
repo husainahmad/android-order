@@ -6,7 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,11 +54,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.OrderDetail
+import com.harmoni.pos.order.data.model.PaymentMethods
 import com.harmoni.pos.order.print.PrinterManager
+import com.harmoni.pos.order.ui.designsystem.PosSummaryRow
 import com.harmoni.pos.order.util.CurrencyUtils
 import com.harmoni.pos.order.util.PrintUtils
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PaymentDialog(
     order: Order,
@@ -121,8 +120,103 @@ fun PaymentDialog(
         }
     }
 
+    PaymentDialogShell(
+        title = stringResource(R.string.payment_order_title, order.orderNo),
+        onDismiss = onDismiss,
+        working = state.working,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            OrderSummary(
+                order = order,
+                modifier = Modifier
+                    .weight(0.42f)
+                    .fillMaxHeight(),
+            )
+            PaymentPanel(
+                total = order.grandTotal,
+                selectedMethod = state.selectedMethod,
+                cashReceived = state.cashReceived,
+                printerReady = state.printerReady,
+                working = state.working,
+                onSelectMethod = viewModel::selectMethod,
+                onDigit = viewModel::appendCashDigit,
+                onBackspace = viewModel::backspace,
+                onQuickAmount = viewModel::setCash,
+                onPay = { viewModel.pay(order) },
+                onCancel = onDismiss,
+                modifier = Modifier
+                    .weight(0.58f)
+                    .fillMaxHeight(),
+            )
+        }
+    }
+
+    state.error?.let { message ->
+        AlertDialog(
+            onDismissRequest = viewModel::clearError,
+            title = { Text(stringResource(R.string.pay)) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = viewModel::clearError) {
+                    Text(stringResource(R.string.close))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+fun TablePaymentDialog(
+    total: Double,
+    selectedMethod: Int,
+    cashReceived: Long,
+    printerReady: Boolean,
+    working: Boolean,
+    onSelectMethod: (Int) -> Unit,
+    onDigit: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onQuickAmount: (Long) -> Unit,
+    onPay: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PaymentDialogShell(
+        title = stringResource(R.string.table_bill_payment_method),
+        onDismiss = onDismiss,
+        working = working,
+    ) {
+        PaymentPanel(
+            total = total,
+            selectedMethod = selectedMethod,
+            cashReceived = cashReceived,
+            printerReady = printerReady,
+            working = working,
+            onSelectMethod = onSelectMethod,
+            onDigit = onDigit,
+            onBackspace = onBackspace,
+            onQuickAmount = onQuickAmount,
+            onPay = onPay,
+            onCancel = onDismiss,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+        )
+    }
+}
+
+@Composable
+private fun PaymentDialogShell(
+    title: String,
+    onDismiss: () -> Unit,
+    working: Boolean,
+    content: @Composable () -> Unit,
+) {
     Dialog(
-        onDismissRequest = { if (!state.working) onDismiss() },
+        onDismissRequest = { if (!working) onDismiss() },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             dismissOnClickOutside = false,
@@ -156,7 +250,7 @@ fun PaymentDialog(
                             .padding(start = 12.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.payment_order_title, order.orderNo),
+                            text = title,
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -166,7 +260,7 @@ fun PaymentDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = onDismiss, enabled = !state.working) {
+                    IconButton(onClick = onDismiss, enabled = !working) {
                         Icon(
                             painter = painterResource(R.drawable.ic_close),
                             contentDescription = stringResource(R.string.close),
@@ -175,47 +269,9 @@ fun PaymentDialog(
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    OrderSummary(
-                        order = order,
-                        modifier = Modifier
-                            .weight(0.42f)
-                            .fillMaxHeight(),
-                    )
-                    PaymentPanel(
-                        order = order,
-                        state = state,
-                        onSelectMethod = viewModel::selectMethod,
-                        onDigit = viewModel::appendCashDigit,
-                        onBackspace = viewModel::backspace,
-                        onQuickAmount = viewModel::setCash,
-                        onPay = { viewModel.pay(order) },
-                        onCancel = onDismiss,
-                        modifier = Modifier
-                            .weight(0.58f)
-                            .fillMaxHeight(),
-                    )
-                }
+                content()
             }
         }
-    }
-
-    state.error?.let { message ->
-        AlertDialog(
-            onDismissRequest = viewModel::clearError,
-            title = { Text(stringResource(R.string.pay)) },
-            text = { Text(message) },
-            confirmButton = {
-                TextButton(onClick = viewModel::clearError) {
-                    Text(stringResource(R.string.close))
-                }
-            },
-        )
     }
 }
 
@@ -226,7 +282,7 @@ private fun OrderSummary(order: Order, modifier: Modifier) {
         val skus = detail.orderDetailSkus
         if (skus.isNullOrEmpty()) 1 else skus.sumOf { it.quantity.toInt() }
     }
-    val serviceType = if ("Takeaway".equals(order.serviceTypeName, ignoreCase = true)) {
+    val serviceType = if (Order.SERVICE_TYPE_TAKEAWAY_NAME.equals(order.serviceTypeName, ignoreCase = true)) {
         stringResource(R.string.takeaway)
     } else {
         stringResource(R.string.dine_in)
@@ -270,12 +326,12 @@ private fun OrderSummary(order: Order, modifier: Modifier) {
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(8.dp))
-            SummaryRow(stringResource(R.string.sub_total), CurrencyUtils.formatRp(order.subTotal))
-            SummaryRow(
+            PosSummaryRow(stringResource(R.string.sub_total), CurrencyUtils.formatRp(order.subTotal))
+            PosSummaryRow(
                 stringResource(R.string.discount),
                 CurrencyUtils.formatRp(0.0),
             )
-            SummaryRow(
+            PosSummaryRow(
                 label = stringResource(R.string.total_to_pay),
                 value = CurrencyUtils.formatRp(order.grandTotal),
                 emphasized = true,
@@ -331,45 +387,14 @@ private fun PaymentLineRow(detail: OrderDetail) {
     }
 }
 
-@Composable
-private fun SummaryRow(label: String, value: String, emphasized: Boolean = false) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.weight(1f),
-            style = if (emphasized) {
-                MaterialTheme.typography.titleSmall
-            } else {
-                MaterialTheme.typography.bodyMedium
-            },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = value,
-            style = if (emphasized) {
-                MaterialTheme.typography.titleMedium
-            } else {
-                MaterialTheme.typography.bodyMedium
-            },
-            fontWeight = FontWeight.Bold,
-            color = if (emphasized) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-        )
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun PaymentPanel(
-    order: Order,
-    state: PaymentUiState,
+fun PaymentPanel(
+    total: Double,
+    selectedMethod: Int,
+    cashReceived: Long,
+    printerReady: Boolean,
+    working: Boolean,
     onSelectMethod: (Int) -> Unit,
     onDigit: (String) -> Unit,
     onBackspace: () -> Unit,
@@ -392,43 +417,43 @@ private fun PaymentPanel(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
-                    selected = state.selectedMethod == PaymentViewModel.METHOD_CASH,
-                    onClick = { onSelectMethod(PaymentViewModel.METHOD_CASH) },
+                    selected = selectedMethod == PaymentMethods.METHOD_CASH,
+                    onClick = { onSelectMethod(PaymentMethods.METHOD_CASH) },
                     label = { Text(stringResource(R.string.cash)) },
                 )
                 FilterChip(
-                    selected = state.selectedMethod == PaymentViewModel.METHOD_QR,
-                    onClick = { onSelectMethod(PaymentViewModel.METHOD_QR) },
+                    selected = selectedMethod == PaymentMethods.METHOD_QR,
+                    onClick = { onSelectMethod(PaymentMethods.METHOD_QR) },
                     label = { Text(stringResource(R.string.payment_qris)) },
                 )
                 FilterChip(
-                    selected = state.selectedMethod == PaymentViewModel.METHOD_CARD,
-                    onClick = { onSelectMethod(PaymentViewModel.METHOD_CARD) },
+                    selected = selectedMethod == PaymentMethods.METHOD_CARD,
+                    onClick = { onSelectMethod(PaymentMethods.METHOD_CARD) },
                     label = { Text(stringResource(R.string.payment_card)) },
                 )
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 text = stringResource(
-                    if (state.printerReady) {
+                    if (printerReady) {
                         R.string.printer_ready_receipt
                     } else {
                         R.string.printer_not_ready_receipt
                     },
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (state.printerReady) {
+                color = if (printerReady) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.tertiary
                 },
             )
 
-            if (state.selectedMethod == PaymentViewModel.METHOD_CASH) {
+            if (selectedMethod == PaymentMethods.METHOD_CASH) {
                 Spacer(Modifier.height(12.dp))
                 CashPanel(
-                    grandTotal = order.grandTotal,
-                    cashReceived = state.cashReceived,
+                    grandTotal = total,
+                    cashReceived = cashReceived,
                     onDigit = onDigit,
                     onBackspace = onBackspace,
                     onQuickAmount = onQuickAmount,
@@ -438,12 +463,12 @@ private fun PaymentPanel(
             Spacer(Modifier.weight(1f))
             Button(
                 onClick = onPay,
-                enabled = !state.working,
+                enabled = !working,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
             ) {
-                if (state.working) {
+                if (working) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
@@ -452,12 +477,12 @@ private fun PaymentPanel(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.payment_processing))
                 } else {
-                    Text(stringResource(R.string.pay_amount, CurrencyUtils.formatRp(order.grandTotal)))
+                    Text(stringResource(R.string.pay_amount, CurrencyUtils.formatRp(total)))
                 }
             }
             OutlinedButton(
                 onClick = onCancel,
-                enabled = !state.working,
+                enabled = !working,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp),
@@ -510,7 +535,7 @@ private fun CashPanel(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf(10_000L, 20_000L, 50_000L, 100_000L).forEach { amount ->
+            PaymentMethods.QUICK_CASH_AMOUNTS.forEach { amount ->
                 OutlinedButton(
                     onClick = { onQuickAmount(amount) },
                     contentPadding = PaddingValues(horizontal = 10.dp),

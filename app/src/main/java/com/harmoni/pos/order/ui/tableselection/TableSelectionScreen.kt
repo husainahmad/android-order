@@ -31,24 +31,33 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.DiningTable
 import com.harmoni.pos.order.data.remote.TokenManager
 import com.harmoni.pos.order.ui.designsystem.PosBrandMark
+import com.harmoni.pos.order.ui.designsystem.PosSettingsFooter
 import com.harmoni.pos.order.ui.designsystem.PosTopTab
 import com.harmoni.pos.order.ui.designsystem.PosUserAvatar
+import com.harmoni.pos.order.ui.settings.rememberSettingsLauncher
+import com.harmoni.pos.order.ui.theme.ThemeController
 import com.harmoni.pos.order.util.CurrencyUtils
 
 private val OccupiedGreen = Color(0xFF0B6B4F)
@@ -65,6 +74,19 @@ fun TableSelectionRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val username = remember { TokenManager.getUsername().orEmpty() }
+    val context = LocalContext.current
+    val dark by ThemeController.isDark.collectAsState()
+    val openSettings = rememberSettingsLauncher(onBackToLogin)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refresh()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     TableSelectionScreen(
         state = state,
@@ -79,6 +101,9 @@ fun TableSelectionRoute(
             viewModel.selectedTable()?.let { onViewOrder(it.id) }
         },
         onBackToLogin = onBackToLogin,
+        onSettings = openSettings,
+        dark = dark,
+        onToggleTheme = { ThemeController.toggle(context) },
     )
 }
 
@@ -92,6 +117,9 @@ private fun TableSelectionScreen(
     onAddOrder: () -> Unit,
     onViewOrder: () -> Unit,
     onBackToLogin: () -> Unit,
+    onSettings: () -> Unit,
+    dark: Boolean,
+    onToggleTheme: () -> Unit,
 ) {
     val selectedTable = state.tables.firstOrNull { it.id == state.selectedTableId }
     val visibleTables = state.visibleTables
@@ -203,7 +231,7 @@ private fun TableSelectionScreen(
 
         BoxWithConstraints(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .weight(1f),
         ) {
             val wide = maxWidth >= 720.dp
@@ -225,6 +253,7 @@ private fun TableSelectionScreen(
                     )
                     SelectedTablePane(
                         table = selectedTable,
+                        runningTotal = state.orderTotalsByTableId[selectedTable?.id ?: -1] ?: 0.0,
                         onAddOrder = onAddOrder,
                         onViewOrder = onViewOrder,
                         modifier = Modifier
@@ -249,6 +278,7 @@ private fun TableSelectionScreen(
                     )
                     SelectedTablePane(
                         table = selectedTable,
+                        runningTotal = state.orderTotalsByTableId[selectedTable?.id ?: -1] ?: 0.0,
                         onAddOrder = onAddOrder,
                         onViewOrder = onViewOrder,
                         modifier = Modifier.fillMaxWidth(),
@@ -256,6 +286,11 @@ private fun TableSelectionScreen(
                 }
             }
         }
+        PosSettingsFooter(
+            onSettings = onSettings,
+            dark = dark,
+            onToggleTheme = onToggleTheme,
+        )
     }
 }
 
@@ -454,6 +489,7 @@ private fun tableSecondaryLabel(table: DiningTable): String {
 @Composable
 private fun SelectedTablePane(
     table: DiningTable?,
+    runningTotal: Double,
     onAddOrder: () -> Unit,
     onViewOrder: () -> Unit,
     modifier: Modifier,
@@ -504,7 +540,7 @@ private fun SelectedTablePane(
         InfoLine(stringResource(R.string.table_opened), table.openedAt.ifBlank { "-" })
         InfoLine(
             stringResource(R.string.table_running_total),
-            CurrencyUtils.formatRp(table.runningTotal),
+            CurrencyUtils.formatRp(runningTotal),
         )
         Row(
             modifier = Modifier
@@ -525,7 +561,6 @@ private fun SelectedTablePane(
         Spacer(Modifier.height(16.dp))
         Button(
             onClick = onViewOrder,
-            enabled = table.isOccupied(),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),

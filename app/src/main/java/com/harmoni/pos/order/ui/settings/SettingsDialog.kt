@@ -3,10 +3,7 @@ package com.harmoni.pos.order.ui.settings
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
-import android.content.Intent
 import android.hardware.usb.UsbDevice
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -59,6 +56,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harmoni.pos.order.LocalizedActivity
 import com.harmoni.pos.order.R
+import com.harmoni.pos.order.data.remote.ConfigManager
 import com.harmoni.pos.order.print.PrinterManager
 import com.harmoni.pos.order.ui.common.DeviceAddressDialogFragment
 import com.harmoni.pos.order.util.LanguageManager
@@ -191,7 +189,7 @@ fun SettingsDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.86f)
-                .fillMaxHeight(0.9f),
+                .fillMaxHeight(0.78f),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -204,17 +202,7 @@ fun SettingsDialog(
                         .padding(start = 20.dp, end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_settings),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .padding(start = 12.dp),
-                    ) {
+                    Column(Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.menu_settings),
                             style = MaterialTheme.typography.titleLarge,
@@ -275,14 +263,14 @@ fun SettingsDialog(
                         OutlinedTextField(
                             value = host,
                             onValueChange = { host = it },
-                            label = { Text("Host (e.g. 103.150.197.7)") },
+                            label = { Text(stringResource(R.string.server_host)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         OutlinedTextField(
                             value = port,
                             onValueChange = { port = it.filter(Char::isDigit) },
-                            label = { Text("Port (default 8080)") },
+                            label = { Text(stringResource(R.string.server_port, ConfigManager.DEFAULT_PORT)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier
@@ -296,7 +284,7 @@ fun SettingsDialog(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Button(onClick = { viewModel.saveServer(host, port) }) {
-                                Text("Save Server")
+                                Text(stringResource(R.string.save_server))
                             }
                             StatusText(
                                 text = state.serverStatus,
@@ -329,7 +317,7 @@ fun SettingsDialog(
                         OutlinedTextField(
                             value = printerAddress,
                             onValueChange = { printerAddress = it },
-                            label = { Text("Address (IP / MAC)") },
+                            label = { Text(stringResource(R.string.printer_address)) },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -338,7 +326,7 @@ fun SettingsDialog(
                         OutlinedTextField(
                             value = printerPort,
                             onValueChange = { printerPort = it.filter(Char::isDigit) },
-                            label = { Text("Port (network, default 9100)") },
+                            label = { Text(stringResource(R.string.printer_port, PrinterManager.DEFAULT_NETWORK_PORT)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier
@@ -361,7 +349,7 @@ fun SettingsDialog(
                                 },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("Save Printer")
+                                Text(stringResource(R.string.save_printer))
                             }
                             OutlinedButton(
                                 onClick = {
@@ -397,7 +385,7 @@ fun SettingsDialog(
                                 },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("USB Printer")
+                                Text(stringResource(R.string.usb_printer))
                             }
                             Button(
                                 onClick = {
@@ -415,7 +403,7 @@ fun SettingsDialog(
                                 },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("Test Print")
+                                Text(stringResource(R.string.test_print))
                             }
                         }
                         StatusText(
@@ -486,7 +474,7 @@ fun SettingsDialog(
                 Column {
                     devices.forEach { device ->
                         TextButton(onClick = { selectBluetooth(device) }) {
-                            Text("${device.name ?: "Unknown"}\n${device.address}")
+                            Text("${device.name ?: stringResource(R.string.unknown)}\n${device.address}")
                         }
                     }
                 }

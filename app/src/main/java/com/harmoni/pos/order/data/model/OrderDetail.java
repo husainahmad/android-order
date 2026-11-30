@@ -7,6 +7,7 @@ import java.util.List;
 public class OrderDetail implements Serializable {
     private Integer id;
     private Integer orderId;
+    private Integer orderBatchId;
     private Integer productId;
     private String productName;
     private Integer categoryId;
@@ -20,6 +21,7 @@ public class OrderDetail implements Serializable {
 
     public Integer getId() { return id; }
     public Integer getOrderId() { return orderId; }
+    public Integer getOrderBatchId() { return orderBatchId; }
     public Integer getProductId() { return productId; }
     public String getProductName() { return productName == null ? "" : productName; }
     public int getCategoryId() { return categoryId == null ? 0 : categoryId; }

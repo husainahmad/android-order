@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.Order
+import com.harmoni.pos.order.data.model.PaymentMethods
 import com.harmoni.pos.order.data.model.PaymentRequest
 import com.harmoni.pos.order.data.remote.OrderService
 import com.harmoni.pos.order.data.repository.ApiException
@@ -110,8 +111,8 @@ class PaymentViewModel @Inject constructor(
     }
 
     companion object {
-        const val METHOD_CASH = 1
-        const val METHOD_QR = 2
-        const val METHOD_CARD = 3
+        const val METHOD_CASH = PaymentMethods.METHOD_CASH
+        const val METHOD_QR = PaymentMethods.METHOD_QR
+        const val METHOD_CARD = PaymentMethods.METHOD_CARD
     }
 }

@@ -490,7 +490,7 @@ class OrderFormViewModel @Inject constructor() : ViewModel() {
             )
         }
         val linked = getLinkedCustomer(customerName)
-        val customerId = linked?.id?.toInt() ?: -1
+        val customerId = linked?.id?.toInt() ?: OrderRequest.NO_CUSTOMER_ID
         val customerPhone = linked?.phoneValue ?: ""
         return OrderRequest(
             orderType,

@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +60,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.CartItem
 import com.harmoni.pos.order.data.model.Category
-import com.harmoni.pos.order.data.model.Customer
 import com.harmoni.pos.order.data.model.Product
 import com.harmoni.pos.order.data.model.ProductCustomization
 import com.harmoni.pos.order.data.model.ProductPageResponse
@@ -67,11 +68,15 @@ import com.harmoni.pos.order.data.model.Sku
 import com.harmoni.pos.order.data.remote.TokenManager
 import com.harmoni.pos.order.data.repository.MenuRepository
 import com.harmoni.pos.order.ui.designsystem.PosBrandMark
+import com.harmoni.pos.order.ui.designsystem.PosSettingsFooter
 import com.harmoni.pos.order.ui.designsystem.PosTopTab
 import com.harmoni.pos.order.ui.designsystem.PosUserAvatar
-import com.harmoni.pos.order.ui.orderform.CustomerPickerDialogFragment
 import com.harmoni.pos.order.ui.orderform.ProductDetailDialog
+import com.harmoni.pos.order.ui.orderform.showCustomerPicker
+import com.harmoni.pos.order.ui.settings.rememberSettingsLauncher
+import com.harmoni.pos.order.ui.theme.ThemeController
 import com.harmoni.pos.order.util.CurrencyUtils
+import com.harmoni.pos.order.util.Pagination
 import com.harmoni.pos.order.util.findFragmentActivity
 
 private val SelectedBlack = Color(0xFF1B1B1B)
@@ -81,10 +86,16 @@ fun OrderFromTableRoute(
     tableId: Int,
     onBack: () -> Unit,
     onLogout: () -> Unit,
+    onOrderSent: () -> Unit,
     viewModel: OrderFromTableViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val dark by ThemeController.isDark.collectAsState()
+    val openSettings = rememberSettingsLauncher(onLogout)
+    LaunchedEffect(state.lastSentOrder) {
+        if (state.lastSentOrder != null) onOrderSent()
+    }
+    val context = LocalContext.current
     val activity = remember(context) { context.findFragmentActivity() }
     val username = remember { TokenManager.getUsername().orEmpty() }
     val repository = remember { MenuRepository() }
@@ -99,7 +110,7 @@ fun OrderFromTableRoute(
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
             .collect { lastIndex ->
                 if (menuState.hasMore && !menuState.loadingMore &&
-                    lastIndex >= menuState.products.size - 8
+                    lastIndex >= menuState.products.size - Pagination.PREFETCH_DISTANCE
                 ) {
                     menuState.loadNextPage()
                 }
@@ -152,22 +163,15 @@ fun OrderFromTableRoute(
     }
 
     fun openCustomerPicker() {
-        val manager = activity?.supportFragmentManager ?: return
-        val dialog = CustomerPickerDialogFragment()
-        dialog.setOnCustomerListener(
-            object : CustomerPickerDialogFragment.OnCustomerListener {
-                override fun onSelect(customer: Customer) {
-                    viewModel.setCustomer(
-                        if (customer.nameValue.isNotEmpty()) customer.nameValue else customer.phoneValue,
-                    )
-                }
-
-                override fun onClear() {
-                    viewModel.setCustomer("")
-                }
+        showCustomerPicker(
+            manager = activity?.supportFragmentManager,
+            onSelect = { customer ->
+                viewModel.setCustomer(
+                    if (customer.nameValue.isNotEmpty()) customer.nameValue else customer.phoneValue,
+                )
             },
+            onClear = { viewModel.setCustomer("") },
         )
-        dialog.show(manager, "customer_picker")
     }
 
     fun incrementProduct(productId: Int) {
@@ -226,7 +230,7 @@ fun OrderFromTableRoute(
                             state.table?.name.orEmpty().ifBlank { "#$tableId" },
                         ),
                         selected = true,
-                        onClick = {},
+                        onClick = viewModel::load,
                     )
                     PosTopTab(
                         label = state.customer.ifBlank {
@@ -280,14 +284,14 @@ fun OrderFromTableRoute(
             if (state.table == null) {
                 Box(
                     Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(strokeWidth = 2.dp)
                 }
             } else {
-                Row(Modifier.fillMaxSize().weight(1f)) {
+                Row(Modifier.fillMaxWidth().weight(1f)) {
                     MenuBrowser(
                         query = query,
                         onQueryChange = { query = it },
@@ -313,7 +317,10 @@ fun OrderFromTableRoute(
                         onIncrement = viewModel::increment,
                         onDecrement = viewModel::decrement,
                         onRemove = viewModel::removeLine,
-                        onCancelNewItems = viewModel::clearNewItems,
+                        onCancelNewItems = {
+                            viewModel.clearNewItems()
+                            menuState.clearSelection()
+                        },
                         onSend = viewModel::sendToKitchen,
                         modifier = Modifier
                             .weight(if (wide) 0.36f else 0.42f)
@@ -321,6 +328,11 @@ fun OrderFromTableRoute(
                     )
                 }
             }
+            PosSettingsFooter(
+                onSettings = openSettings,
+                dark = dark,
+                onToggleTheme = { ThemeController.toggle(context) },
+            )
         }
     }
 }
@@ -553,25 +565,17 @@ private fun TableOrderPane(
         modifier = modifier
             .background(MaterialTheme.colorScheme.surface)
             .padding(12.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .padding(12.dp),
         ) {
-            Text(
-                text = stringResource(R.string.new_items),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = stringResource(R.string.not_sent_to_kitchen),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(
+                        MaterialTheme.colorScheme.surfaceContainerLow,
+                        RoundedCornerShape(12.dp),
+                    )
+                    .padding(12.dp),
+            ) {
             if (state.cart.isEmpty()) {
                 Text(
                     text = stringResource(R.string.cart_empty),
@@ -595,7 +599,7 @@ private fun TableOrderPane(
                 }
             }
         }
-        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             SummaryLine(
                 stringResource(R.string.previous_total),
                 CurrencyUtils.formatRp(state.runningTotal),
@@ -762,6 +766,11 @@ class TableMenuState(private val repository: MenuRepository) {
         loadProducts(reset = true)
     }
 
+    fun clearSelection() {
+        selectedCategoryId = -1
+        selectedCategoryName = ""
+    }
+
     fun loadNextPage() {
         if (!hasMore || loadingMore || loadingProducts) return
         loadProducts(reset = false)
@@ -782,7 +791,7 @@ class TableMenuState(private val repository: MenuRepository) {
         repository.getProductsPage(
             categoryId,
             if (reset) null else nextCursor,
-            50,
+            Pagination.PAGE_SIZE,
             object : MenuRepository.RepositoryCallback<ProductPageResponse> {
                 override fun onSuccess(page: ProductPageResponse) {
                     if (categoryId != selectedCategoryId) return

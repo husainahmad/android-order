@@ -18,18 +18,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.Order
+import com.harmoni.pos.order.data.model.PaymentMethods
 
 @Composable
 fun OrderPaymentBadge(order: Order, modifier: Modifier = Modifier) {
     val palette = ordersPalette()
     val method = order.getPaymentName()
-    val unpaid = "UNPAID".equals(method, ignoreCase = true)
+    val unpaid = PaymentMethods.PAYMENT_UNPAID.equals(method, ignoreCase = true)
     val label = when {
         unpaid -> stringResource(R.string.payment_unpaid)
-        "CASH".equals(method, ignoreCase = true) -> stringResource(R.string.payment_cash)
-        "CARD".equals(method, ignoreCase = true) -> stringResource(R.string.payment_card)
-        "QR".equals(method, ignoreCase = true) || "QRIS".equals(method, ignoreCase = true) ->
-            stringResource(R.string.payment_qris)
+        PaymentMethods.PAYMENT_CASH.equals(method, ignoreCase = true) -> stringResource(R.string.payment_cash)
+        PaymentMethods.PAYMENT_CARD.equals(method, ignoreCase = true) -> stringResource(R.string.payment_card)
+        PaymentMethods.PAYMENT_QR.equals(method, ignoreCase = true) ||
+            PaymentMethods.PAYMENT_QRIS.equals(method, ignoreCase = true) -> stringResource(R.string.payment_qris)
         else -> method
     }
     Badge(

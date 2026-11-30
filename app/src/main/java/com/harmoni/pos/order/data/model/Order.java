@@ -4,6 +4,10 @@ import java.io.Serializable;
 import java.util.List;
 
 public class Order implements Serializable {
+    public static final int SERVICE_TYPE_TAKEAWAY_ID = 3;
+    public static final String SERVICE_TYPE_TAKEAWAY_NAME = "Takeaway";
+    public static final String SERVICE_TYPE_DINE_IN_NAME = "Dine In";
+
     private int id;
     private String orderNo;
     private String customerName;
@@ -12,10 +16,14 @@ public class Order implements Serializable {
     private String status;
     private double subTotal;
     private double discountTotal;
+    private double taxTotal;
+    private double serviceChargeTotal;
     private double grandTotal;
+    private String tableNumber;
     private String createdAt;
     private OrderPayment orderPayment;
     private List<OrderDetail> orderDetails;
+    private List<OrderBatch> orderBatches;
     private int storeServiceTypesId;
     private Integer tableId;
     private String tableName;
@@ -29,30 +37,39 @@ public class Order implements Serializable {
     public String getStatus() { return status == null ? "" : status; }
     public double getSubTotal() { return subTotal; }
     public double getDiscountTotal() { return discountTotal; }
+    public double getTaxTotal() { return taxTotal; }
+    public double getServiceChargeTotal() { return serviceChargeTotal; }
     public double getGrandTotal() { return grandTotal; }
+    public String getTableNumber() { return tableNumber == null ? "" : tableNumber; }
     public String getCreatedAt() { return createdAt == null ? "" : createdAt; }
     public OrderPayment getOrderPayment() { return orderPayment; }
     public List<OrderDetail> getOrderDetails() { return orderDetails; }
+    public List<OrderBatch> getOrderBatches() {
+        return orderBatches == null ? new java.util.ArrayList<>() : orderBatches;
+    }
     public int getStoreServiceTypesId() { return storeServiceTypesId; }
     public Integer getTableId() { return tableId; }
     public String getTableName() { return tableName == null ? "" : tableName; }
     public int getGuestCount() { return guestCount; }
 
     public String getServiceTypeName() {
-        return storeServiceTypesId == 3 ? "Takeaway" : "Dine In";
+        return storeServiceTypesId == SERVICE_TYPE_TAKEAWAY_ID
+                ? SERVICE_TYPE_TAKEAWAY_NAME
+                : SERVICE_TYPE_DINE_IN_NAME;
     }
 
-    public boolean isConfirmed() { return "CONFIRMED".equalsIgnoreCase(getStatus()); }
-    public boolean isPaid() { return "PAID".equalsIgnoreCase(getStatus()); }
-    public boolean isVoid() { return "VOID".equalsIgnoreCase(getStatus()); }
+    public boolean isConfirmed() { return OrderStatus.CONFIRMED.equalsIgnoreCase(getStatus()); }
+    public boolean isPaid() { return OrderStatus.PAID.equalsIgnoreCase(getStatus()); }
+    public boolean isVoid() { return OrderStatus.VOID.equalsIgnoreCase(getStatus()); }
+    public boolean isOutstanding() { return !isPaid() && !isVoid(); }
 
     public String getPaymentName() {
-        if (orderPayment == null) return "UNPAID";
+        if (orderPayment == null) return PaymentMethods.PAYMENT_UNPAID;
         switch (orderPayment.getPaymentId()) {
-            case 1: return "CASH";
-            case 2: return "QR";
-            case 3: return "CARD";
-            default: return "UNPAID";
+            case PaymentMethods.METHOD_CASH: return PaymentMethods.PAYMENT_CASH;
+            case PaymentMethods.METHOD_QR: return PaymentMethods.PAYMENT_QR;
+            case PaymentMethods.METHOD_CARD: return PaymentMethods.PAYMENT_CARD;
+            default: return PaymentMethods.PAYMENT_UNPAID;
         }
     }
 

@@ -2,7 +2,6 @@ package com.harmoni.pos.order.ui
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +25,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.harmoni.pos.order.R
+import com.harmoni.pos.order.data.model.TableIdentity
 import com.harmoni.pos.order.data.remote.ApiClient
 import com.harmoni.pos.order.data.remote.SessionManager
 import com.harmoni.pos.order.data.remote.TokenManager
@@ -36,6 +36,7 @@ import com.harmoni.pos.order.ui.login.LoginViewModel
 import com.harmoni.pos.order.ui.login.UnsupportedDeviceModeScreen
 import com.harmoni.pos.order.ui.orderfromtable.OrderFromTableRoute
 import com.harmoni.pos.order.ui.orderpager.OrderPagerRoute
+import com.harmoni.pos.order.ui.tablebill.TableBillRoute
 import com.harmoni.pos.order.ui.tableselection.TableSelectionRoute
 import com.harmoni.pos.order.util.findFragmentActivity
 
@@ -53,6 +54,14 @@ fun AppNavHost(
             if (manager != null) {
                 DeviceAddressDialogFragment().show(manager, "device_address")
             }
+        }
+    }
+
+    val logout = remember(appViewModel) {
+        {
+            TokenManager.clearTokens()
+            MenuRepository.clearCache()
+            appViewModel.navigateToLogin()
         }
     }
 
@@ -149,12 +158,9 @@ fun AppNavHost(
 
         composable(Routes.TableSelection) {
             TableSelectionRoute(
-                onBackToLogin = {
-                    TokenManager.clearTokens()
-                    appViewModel.navigateToLogin()
-                },
+                onBackToLogin = logout,
                 onAddOrder = { tableId -> navController.navigate(Routes.tableOrder(tableId)) },
-                onViewOrder = { tableId -> navController.navigate(Routes.tableOrder(tableId)) },
+                onViewOrder = { tableId -> navController.navigate(Routes.tableBill(tableId)) },
             )
         }
 
@@ -163,29 +169,36 @@ fun AppNavHost(
             arguments = listOf(
                 navArgument(Routes.TableOrderArg) {
                     type = NavType.IntType
-                    defaultValue = -1
+                    defaultValue = TableIdentity.INVALID_ID
                 },
             ),
         ) { entry ->
             OrderFromTableRoute(
-                tableId = entry.arguments?.getInt(Routes.TableOrderArg) ?: -1,
+                tableId = entry.arguments?.getInt(Routes.TableOrderArg) ?: TableIdentity.INVALID_ID,
                 onBack = { navController.popBackStack() },
-                onLogout = {
-                    TokenManager.clearTokens()
-                    MenuRepository.clearCache()
-                    appViewModel.navigateToLogin()
+                onLogout = logout,
+                onOrderSent = { navController.popBackStack() },
+            )
+        }
+
+        composable(
+            route = Routes.TableBill,
+            arguments = listOf(
+                navArgument(Routes.TableOrderArg) {
+                    type = NavType.IntType
+                    defaultValue = TableIdentity.INVALID_ID
                 },
+            ),
+        ) {
+            TableBillRoute(
+                onBack = { navController.popBackStack() },
+                onLogout = logout,
+                onBillPaid = { navController.popBackStack() },
             )
         }
 
         composable(Routes.OrderPager) {
-            OrderPagerRoute(
-                onLogout = {
-                    TokenManager.clearTokens()
-                    MenuRepository.clearCache()
-                    appViewModel.navigateToLogin()
-                },
-            )
+            OrderPagerRoute(onLogout = logout)
         }
     }
 }
@@ -256,11 +269,13 @@ private object Routes {
     const val Login = "login"
     const val OrderPager = "order_pager"
     const val TableSelection = "table_selection"
-    const val TableOrderArg = "tableId"
+    const val TableOrderArg = TableIdentity.ARG
     const val TableOrder = "table_order/{$TableOrderArg}"
+    const val TableBill = "table_bill/{$TableOrderArg}"
     const val ModeArg = "mode"
     const val UnsupportedMode = "unsupported_mode/{$ModeArg}"
 
     fun unsupportedMode(mode: String): String = "unsupported_mode/${Uri.encode(mode)}"
     fun tableOrder(tableId: Int): String = "table_order/$tableId"
+    fun tableBill(tableId: Int): String = "table_bill/$tableId"
 }

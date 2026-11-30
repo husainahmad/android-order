@@ -12,6 +12,7 @@ import com.harmoni.pos.order.data.model.Product;
 import com.harmoni.pos.order.data.model.ProductPageResponse;
 import com.harmoni.pos.order.data.remote.ApiClient;
 import com.harmoni.pos.order.util.JsonCache;
+import com.harmoni.pos.order.util.Pagination;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -100,7 +101,7 @@ public class MenuRepository {
 
     private static void prefetchFirstProducts(int categoryId) {
         new MenuRepository().getProductsPage(
-                categoryId, null, 50,
+                categoryId, null, Pagination.PAGE_SIZE,
                 new RepositoryCallback<ProductPageResponse>() {
                     @Override
                     public void onSuccess(ProductPageResponse data) {

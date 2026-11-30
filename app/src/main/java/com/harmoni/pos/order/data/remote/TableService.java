@@ -3,7 +3,6 @@ package com.harmoni.pos.order.data.remote;
 import com.harmoni.pos.order.data.model.ApiResponse;
 import com.harmoni.pos.order.data.model.DiningFloor;
 import com.harmoni.pos.order.data.model.DiningTable;
-import com.harmoni.pos.order.data.model.Order;
 
 import java.util.List;
 
@@ -21,7 +20,4 @@ public interface TableService {
 
     @GET("api/v1/table/{id}")
     Call<ApiResponse<DiningTable>> table(@Path("id") int tableId);
-
-    @GET("api/v1/table/{id}/orders")
-    Call<ApiResponse<List<Order>>> tableOrders(@Path("id") int tableId);
 }
