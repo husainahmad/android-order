@@ -1,8 +1,7 @@
 package com.harmoni.pos.order.data.repository
 
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
-import com.harmoni.pos.order.data.model.ApiResponse
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import kotlinx.coroutines.suspendCancellableCoroutine
 import retrofit2.Call
 import retrofit2.Callback
@@ -20,14 +19,10 @@ suspend fun <T : Any> Call<T>.awaitResult(): Result<T> =
                     if (body != null) {
                         continuation.resume(Result.success(body))
                     } else {
-                        continuation.resume(
-                            Result.failure(ApiException(response.code(), parseMessage(response))),
-                        )
+                        continuation.resume(Result.failure(response.toApiException()))
                     }
                 } else {
-                    continuation.resume(
-                        Result.failure(ApiException(response.code(), parseMessage(response))),
-                    )
+                    continuation.resume(Result.failure(response.toApiException()))
                 }
             }
 
@@ -38,18 +33,67 @@ suspend fun <T : Any> Call<T>.awaitResult(): Result<T> =
         })
     }
 
-private fun parseMessage(response: Response<*>): String {
-    val errorBody = response.errorBody()
-    if (errorBody != null) {
+private fun Response<*>.toApiException(): ApiException {
+    val parsed = parseError()
+    return ApiException(
+        code = code(),
+        serverMessage = parsed.message,
+        errorCode = parsed.errorCode,
+        correlationId = parsed.correlationId,
+        endpoint = raw().request.url.encodedPath,
+    )
+}
+
+/**
+ * Backends in this platform are not all shaped the same: some return the
+ * `{data,message,code}` envelope, others a Spring error body with `error`, and
+ * newer endpoints may add `errorCode`/`correlationId`. Parse defensively.
+ */
+private fun Response<*>.parseError(): ParsedError {
+    val headerCorrelation = headers()["X-Correlation-Id"]
+        ?: headers()["X-Request-Id"]
+        ?: headers()["X-Trace-Id"]
+
+    var message: String? = null
+    var errorCode: String? = null
+    var correlationId: String? = headerCorrelation
+
+    val body = errorBody()?.string()
+    if (body != null) {
         try {
-            val json = errorBody.string()
-            val type = object : TypeToken<ApiResponse<Any?>>() {}.type
-            val apiError = Gson().fromJson<ApiResponse<Any?>>(json, type)
-            val message = apiError?.message
-            if (!message.isNullOrEmpty()) return message
+            val element = JsonParser.parseString(body)
+            if (element.isJsonObject) {
+                val obj = element.asJsonObject
+                message = obj.firstString("message", "error")
+                errorCode = obj.firstString("errorCode", "code")
+                correlationId = correlationId
+                    ?: obj.firstString("correlationId", "traceId", "requestId")
+            } else if (element.isJsonPrimitive) {
+                message = element.asString
+            }
         } catch (_: Exception) {
             // Fall through to the HTTP status message.
         }
     }
-    return response.message().takeIf { it.isNotBlank() } ?: "HTTP ${response.code()}"
+
+    val safeMessage = message?.trim()?.takeIf { it.isNotEmpty() }
+        ?: message().takeIf { it.isNotBlank() }
+        ?: "HTTP ${code()}"
+    return ParsedError(safeMessage, errorCode, correlationId)
 }
+
+private fun JsonObject.firstString(vararg keys: String): String? {
+    for (key in keys) {
+        val value = get(key) ?: continue
+        if (value.isJsonNull || !value.isJsonPrimitive) continue
+        val text = value.asString.trim()
+        if (text.isNotEmpty() && text != "0") return text
+    }
+    return null
+}
+
+private data class ParsedError(
+    val message: String,
+    val errorCode: String?,
+    val correlationId: String?,
+)

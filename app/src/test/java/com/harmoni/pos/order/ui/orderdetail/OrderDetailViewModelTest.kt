@@ -3,7 +3,7 @@ package com.harmoni.pos.order.ui.orderdetail
 import com.harmoni.pos.order.data.model.OrderPageResponse
 import com.harmoni.pos.order.data.model.Settlement
 import com.harmoni.pos.order.data.repository.ApiException
-import com.harmoni.pos.order.data.repository.OrderRepository
+import com.harmoni.pos.order.domain.repository.OrderRepository
 import com.harmoni.pos.order.ui.login.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -55,7 +55,7 @@ class OrderDetailViewModelTest {
     @Test
     fun voidNetworkFailureSetsError() = runTest {
         val viewModel = OrderDetailViewModel(
-            FakeOrderRepository(voidResult = Result.failure(IllegalStateException("offline"))),
+            FakeOrderRepository(voidResult = Result.failure(java.io.IOException("offline"))),
         )
 
         viewModel.voidOrder(1)

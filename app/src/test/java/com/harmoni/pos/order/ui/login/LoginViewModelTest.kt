@@ -4,9 +4,12 @@ import com.google.gson.Gson
 import com.harmoni.pos.order.data.model.AuthResponse
 import com.harmoni.pos.order.data.model.User
 import com.harmoni.pos.order.data.repository.ApiException
-import com.harmoni.pos.order.data.repository.AuthRepository
-import com.harmoni.pos.order.data.repository.DeviceRepository
-import com.harmoni.pos.order.data.repository.DeviceValidation
+import com.harmoni.pos.order.domain.repository.AuthRepository
+import com.harmoni.pos.order.domain.repository.DeviceRepository
+import com.harmoni.pos.order.domain.model.DeviceValidation
+import com.harmoni.pos.order.ui.FakeDeviceStore
+import com.harmoni.pos.order.ui.FakeMenuRepository
+import com.harmoni.pos.order.ui.FakeTokenStore
 import com.harmoni.pos.order.util.StringProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -28,7 +31,7 @@ class LoginViewModelTest {
     @Test
     fun emptyCredentialsShowsError() = runTest {
         val auth = FakeAuthRepository()
-        val viewModel = LoginViewModel(FakeStringProvider(), auth, FakeDeviceRepository())
+        val viewModel = newLoginViewModel(FakeStringProvider(), auth, FakeDeviceRepository())
 
         viewModel.login()
         advanceUntilIdle()
@@ -39,7 +42,7 @@ class LoginViewModelTest {
 
     @Test
     fun successfulLoginEmitsLoggedIn() = runTest {
-        val viewModel = LoginViewModel(
+        val viewModel = newLoginViewModel(
             FakeStringProvider(),
             FakeAuthRepository(),
             FakeDeviceRepository(result = DeviceValidation.QuickOrder),
@@ -57,7 +60,7 @@ class LoginViewModelTest {
 
     @Test
     fun invalidCredentialsShowsHttpError() = runTest {
-        val viewModel = LoginViewModel(
+        val viewModel = newLoginViewModel(
             FakeStringProvider(),
             FakeAuthRepository(
                 loginResult = Result.failure(ApiException(401, "Unauthorized")),
@@ -70,13 +73,13 @@ class LoginViewModelTest {
         viewModel.login()
         advanceUntilIdle()
 
-        assertEquals("Login failed: HTTP 401", viewModel.state.value.error)
+        assertEquals("Unauthorized", viewModel.state.value.error)
         assertFalse(viewModel.state.value.isLoading)
     }
 
     @Test
     fun unsupportedModeEmitsEvent() = runTest {
-        val viewModel = LoginViewModel(
+        val viewModel = newLoginViewModel(
             FakeStringProvider(),
             FakeAuthRepository(),
             FakeDeviceRepository(result = DeviceValidation.Unsupported("CASHIER_POS")),
@@ -93,7 +96,7 @@ class LoginViewModelTest {
 
     @Test
     fun missingAddressEmitsPromptAndError() = runTest {
-        val viewModel = LoginViewModel(
+        val viewModel = newLoginViewModel(
             FakeStringProvider(),
             FakeAuthRepository(),
             FakeDeviceRepository(result = DeviceValidation.MissingAddress),
@@ -111,7 +114,7 @@ class LoginViewModelTest {
 
     @Test
     fun deviceFailureShowsFormattedMessage() = runTest {
-        val viewModel = LoginViewModel(
+        val viewModel = newLoginViewModel(
             FakeStringProvider(),
             FakeAuthRepository(),
             FakeDeviceRepository(
@@ -171,3 +174,16 @@ class LoginViewModelTest {
         )
     }
 }
+
+private fun newLoginViewModel(
+    strings: StringProvider,
+    auth: AuthRepository,
+    device: DeviceRepository,
+): LoginViewModel = LoginViewModel(
+    strings = strings,
+    authRepository = auth,
+    deviceRepository = device,
+    menuRepository = FakeMenuRepository(),
+    tokenStore = FakeTokenStore(),
+    deviceStore = FakeDeviceStore(),
+)

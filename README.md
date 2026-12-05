@@ -37,9 +37,14 @@ app/src/main/java/com/harmoni/pos/order/
 ├── data/model/                      # API request/response and cart models
 ├── data/remote/                     # ApiClient, ConfigManager, TokenManager, SessionManager,
 │                                    # AuthService, MenuService, OrderService, CustomerService
-├── data/repository/                 # Menu, Auth, Device and Order repositories
+├── data/repository/                 # Menu, Auth, Device and Order repositories,
+│                                    # ApiErrorMapper and ApiException
+├── domain/error/                    # AppError sealed model
 ├── di/                              # Hilt network and repository modules
 ├── ui/theme/                        # Compose Material 3 theme
+├── ui/designsystem/                 # shared Material 3 components, including the
+│                                    # global snackbar/dialog host and inline/full-screen errors
+├── ui/error/                        # AppErrorHandler, effects and dialog state
 ├── ui/ComposeRoot.kt                # edge-to-edge Compose root installed by MainActivity
 ├── ui/AppNavHost.kt                 # Compose navigation, session dialog, back handling
 ├── ui/AppViewModel.kt               # activity-scoped navigation/session events
@@ -58,6 +63,30 @@ app/src/main/java/com/harmoni/pos/order/
 
 Navigation starts on the `login` Compose destination and moves to `order_pager` only when the configured device mode is `QUICK_ORDER`; other modes are routed to `unsupported_mode`. The order workspace (Orders tab plus one tab per open order) is rendered entirely in Compose by `ui/orderpager/OrderPagerScreen.kt`.
 
+## Error handling
+
+Failures flow through one path:
+
+```text
+Retrofit/OkHttp -> ApiException -> ApiErrorMapper -> AppError -> ViewModel/UiState
+                                                               -> AppErrorHandler -> Compose UI
+```
+
+`ApiErrorMapper` maps HTTP status, network I/O/timeouts and unknown exceptions to
+the `AppError` sealed model (validation, business, auth, not found, conflict,
+server, unavailable, network, unknown). 4xx server messages are shown when they
+are safe; 5xx/transport details stay in the technical log (`AppErrorLogger`).
+
+`AppErrorHandler` owns the single global dialog state and a `SharedFlow` of
+snackbar effects, with a short de-duplication window. `AppErrorHost` (installed
+in `ComposeRoot`) collects them lifecycle-aware and renders `PosErrorSnackbarHost`,
+`PosErrorDialog`, or the screen-level `PosInlineError` / `PosFullScreenError`.
+Existing screens keep their inline `PosErrorBanner` for screen-local errors,
+which now auto-dismiss. 401 is still owned by `SessionManager`/`ApiClient`
+(throttled login redirect); 403 is reported as a permission error. Payment
+failures use the global dialog and never auto-retry; uncertain timeouts tell the
+cashier to verify the transaction before trying again.
+
 ## Backend contract
 
 All Retrofit services are created by `ApiClient` and share one base URL from `ConfigManager`. Menu/order/auth responses use the `RestAPIResponse` envelope (`data` is unwrapped by the models); customer endpoints return the resource directly.
@@ -66,7 +95,9 @@ All Retrofit services are created by `ApiClient` and share one base URL from `Co
 | --- | --- | --- |
 | Auth | `data/remote/AuthService.java`, `TokenManager.java` | `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh-token` |
 | Menu | `data/remote/MenuService.java` | `GET /api/v1/category/tier`, `GET /api/v1/product/category/{id}/price[/page]`, `GET /api/v1/product/{id}/customization`, `GET /api/v1/user/{username}`, `GET /api/v1/devices/configuration?address={address}` |
+| Table | `data/remote/TableService.java` | `GET /api/v1/floor/store/{storeId}`, `GET /api/v1/table/store/{storeId}`, `GET /api/v1/table/{id}`, `POST /api/v1/table/{id}/status`, `PUT /api/v1/table/layout` |
 | Order | `data/remote/OrderService.java` | `GET /api/v1/order[/page]`, `POST /api/v1/order`, `PUT /api/v1/order`, `PUT /api/v1/order/{id}/void`, `GET /api/v1/reports/{settlement,sales,daily,order-volume}` |
+| Table merge | `data/remote/OrderService.java` | `POST /api/v1/order/table/merge`, `POST /api/v1/order/table/unmerge`, `GET /api/v1/order/table/merges` |
 | Customer | `data/remote/CustomerService.java` | `GET /api/v1/customers`, `POST /api/v1/customers` |
 
 `Authorization: Bearer <accessToken>` is added to every non-auth request. Auth endpoints are excluded from the token interceptor and from session-expiry logout handling.

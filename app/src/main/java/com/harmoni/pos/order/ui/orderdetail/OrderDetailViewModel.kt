@@ -2,8 +2,8 @@ package com.harmoni.pos.order.ui.orderdetail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.harmoni.pos.order.data.repository.ApiException
-import com.harmoni.pos.order.data.repository.OrderRepository
+import com.harmoni.pos.order.data.repository.toUserMessage
+import com.harmoni.pos.order.domain.repository.OrderRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +36,7 @@ class OrderDetailViewModel @Inject constructor(
                 },
                 onFailure = { throwable ->
                     _state.update {
-                        it.copy(isVoiding = false, error = voidErrorMessage(throwable))
+                        it.copy(isVoiding = false, error = throwable.toUserMessage("Void failed", silentAuth = false))
                     }
                 },
             )
@@ -50,11 +50,4 @@ class OrderDetailViewModel @Inject constructor(
     fun consumeError() {
         _state.update { it.copy(error = null) }
     }
-
-    private fun voidErrorMessage(throwable: Throwable): String =
-        if (throwable is ApiException) {
-            "Void failed: HTTP ${throwable.code}"
-        } else {
-            "Network error: ${throwable.message.orEmpty()}"
-        }
 }

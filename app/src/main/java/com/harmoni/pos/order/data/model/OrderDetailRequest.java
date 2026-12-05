@@ -29,4 +29,5 @@ public class OrderDetailRequest {
     }
 
     public String getRemark() { return remark; }
+    public List<OrderDetailSkuRequest> getOrderDetailSkus() { return orderDetailSkus; }
 }

@@ -3,13 +3,17 @@ package com.harmoni.pos.order.ui.tablebill
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.harmoni.pos.order.core.printer.ReceiptFormatter
+import com.harmoni.pos.order.core.printer.ReceiptPrinter
 import com.harmoni.pos.order.data.model.DiningTable
 import com.harmoni.pos.order.data.model.Order
+import com.harmoni.pos.order.data.model.PaymentMethods
 import com.harmoni.pos.order.data.model.TableDiscountRequest
 import com.harmoni.pos.order.data.model.TableIdentity
 import com.harmoni.pos.order.data.model.TablePaymentRequest
-import com.harmoni.pos.order.data.repository.OrderRepository
-import com.harmoni.pos.order.data.repository.TableRepository
+import com.harmoni.pos.order.data.repository.toUserMessage
+import com.harmoni.pos.order.domain.repository.OrderRepository
+import com.harmoni.pos.order.domain.repository.TableRepository
 import com.harmoni.pos.order.util.TimeFormat
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +54,8 @@ data class TableBillUiState(
     val batches: List<BillBatch> = emptyList(),
     val bill: BillSummary = BillSummary(),
     val customer: String = "",
+    val masterTableNumber: String = "",
+    val memberTableNumbers: List<String> = emptyList(),
     val loading: Boolean = true,
     val submitting: Boolean = false,
     val paidEvent: Long = 0L,
@@ -60,6 +66,8 @@ data class TableBillUiState(
 class TableBillViewModel @Inject constructor(
     private val tableRepository: TableRepository,
     private val orderRepository: OrderRepository,
+    private val printer: ReceiptPrinter,
+    private val formatter: ReceiptFormatter,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -86,7 +94,12 @@ class TableBillViewModel @Inject constructor(
             orderRepository.loadTableOrders(table.id.toString()).fold(
                 onSuccess = { response ->
                     applyOrders(response.orders, response.runningTotal) { state ->
-                        state.copy(table = table, loading = false)
+                        state.copy(
+                            table = table,
+                            loading = false,
+                            masterTableNumber = response.masterTableNumber,
+                            memberTableNumbers = response.memberTableNumbers,
+                        )
                     }
                 },
                 onFailure = { throwable ->
@@ -94,7 +107,7 @@ class TableBillViewModel @Inject constructor(
                         it.copy(
                             table = table,
                             loading = false,
-                            error = throwable.message?.takeIf { message -> message.isNotBlank() }
+                            error = throwable.toUserMessage("Failed to load table bill")
                                 ?: "Failed to load table bill",
                         )
                     }
@@ -103,12 +116,38 @@ class TableBillViewModel @Inject constructor(
         }
     }
 
+    fun needsPrintPermission(): Boolean = printer.needsBluetoothPermission()
+
+    fun printTableReceipt(onResult: (Boolean, String?) -> Unit) {
+        val paymentName = _state.value.orders.firstOrNull { it.isPaid() }?.getPaymentName()
+            ?: PaymentMethods.PAYMENT_UNPAID
+        val text = formatter.tableReceipt(
+            table = _state.value.table?.name,
+            orders = _state.value.orders,
+            subtotal = _state.value.bill.subtotal,
+            serviceCharge = _state.value.bill.serviceCharge,
+            tax = _state.value.bill.tax,
+            total = _state.value.bill.total,
+            customer = _state.value.customer,
+            paymentName = paymentName,
+        )
+        printer.print(
+            text = text,
+            onSuccess = { onResult(true, null) },
+            onError = { message -> onResult(false, message) },
+        )
+    }
+
     fun setCustomer(name: String) {
         _state.update { it.copy(customer = name) }
     }
 
     fun setError(message: String?) {
         _state.update { it.copy(error = message) }
+    }
+
+    fun clearError() {
+        _state.update { it.copy(error = null) }
     }
 
     fun payOrders(paymentId: Int, orderIds: Set<Int> = emptySet()) {
@@ -127,22 +166,29 @@ class TableBillViewModel @Inject constructor(
                 ),
             ).fold(
                 onSuccess = { orders ->
+                    val allPaid = orders.isNotEmpty() && orders.all { order -> order.isPaid() }
+                    val clearError = if (allPaid) clearTableAfterPayment() else null
                     applyOrders(orders, transform = { state ->
                         state.copy(
                             submitting = false,
-                            paidEvent = if (orders.isNotEmpty() && orders.all { order -> order.isPaid() }) {
+                            paidEvent = if (allPaid) {
                                 state.paidEvent + 1
                             } else {
                                 state.paidEvent
                             },
                         )
                     })
+                    if (clearError != null) {
+                        _state.update {
+                            it.copy(error = "Table paid but could not be cleared: $clearError")
+                        }
+                    }
                 },
                 onFailure = { throwable ->
                     _state.update {
                         it.copy(
                             submitting = false,
-                            error = throwable.message?.takeIf { message -> message.isNotBlank() }
+                            error = throwable.toUserMessage("Failed to pay bill")
                                 ?: "Failed to pay bill",
                         )
                     }
@@ -172,13 +218,30 @@ class TableBillViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             submitting = false,
-                            error = throwable.message?.takeIf { message -> message.isNotBlank() }
+                            error = throwable.toUserMessage("Failed to apply discount")
                                 ?: "Failed to apply discount",
                         )
                     }
                 },
             )
         }
+    }
+
+    private suspend fun clearTableAfterPayment(): String? {
+        val targets = buildSet {
+            add(tableId)
+            _state.value.masterTableNumber.toIntOrNull()?.let { add(it) }
+            _state.value.memberTableNumbers.mapNotNull { it.toIntOrNull() }.forEach { add(it) }
+        }
+        for (id in targets) {
+            val failure = tableRepository.updateTableStatus(
+                id,
+                DiningTable.STATUS_AVAILABLE,
+            ).exceptionOrNull() ?: continue
+            return failure.toUserMessage("Failed to clear table", silentAuth = false)
+                ?: "Failed to clear table"
+        }
+        return null
     }
 
     private fun applyOrders(

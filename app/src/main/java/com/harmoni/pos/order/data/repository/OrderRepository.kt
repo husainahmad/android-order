@@ -1,35 +1,25 @@
 package com.harmoni.pos.order.data.repository
 
 import com.harmoni.pos.order.data.model.ApiResponse
+import com.harmoni.pos.order.data.model.DailyReportRow
 import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.OrderItemsRequest
 import com.harmoni.pos.order.data.model.OrderPageResponse
 import com.harmoni.pos.order.data.model.OrderRequest
+import com.harmoni.pos.order.data.model.OrderVolume
+import com.harmoni.pos.order.data.model.PaymentRequest
+import com.harmoni.pos.order.data.model.SalesReportRow
 import com.harmoni.pos.order.data.model.Settlement
 import com.harmoni.pos.order.data.model.TableDiscountRequest
+import com.harmoni.pos.order.data.model.TableMergeGroup
+import com.harmoni.pos.order.data.model.TableMergeRequest
 import com.harmoni.pos.order.data.model.TableOrdersResponse
 import com.harmoni.pos.order.data.model.TablePaymentRequest
+import com.harmoni.pos.order.data.model.TableUnmergeRequest
 import com.harmoni.pos.order.data.remote.OrderService
+import com.harmoni.pos.order.domain.repository.OrderRepository
 import retrofit2.Call
 import javax.inject.Inject
-
-interface OrderRepository {
-    suspend fun loadOrdersPage(limit: Int, beforeId: Int?): Result<OrderPageResponse>
-    suspend fun loadSettlement(start: String, end: String): Result<Settlement>
-    suspend fun voidOrder(id: Int): Result<Unit>
-    suspend fun loadTableOrders(tableNumber: String): Result<TableOrdersResponse> =
-        Result.success(TableOrdersResponse())
-    suspend fun loadRunningTotal(tableNumber: String): Result<Double> =
-        loadTableOrders(tableNumber).map { it.runningTotal }
-    suspend fun createOrder(request: OrderRequest, idempotencyKey: String): Result<Order> =
-        Result.failure(UnsupportedOperationException())
-    suspend fun appendOrderItems(request: OrderItemsRequest): Result<Order> =
-        Result.failure(UnsupportedOperationException())
-    suspend fun payTableOrders(request: TablePaymentRequest): Result<List<Order>> =
-        Result.failure(UnsupportedOperationException())
-    suspend fun applyTableDiscount(request: TableDiscountRequest): Result<List<Order>> =
-        Result.failure(UnsupportedOperationException())
-}
 
 class DefaultOrderRepository @Inject constructor(
     private val orderService: OrderService,
@@ -43,6 +33,18 @@ class DefaultOrderRepository @Inject constructor(
 
     override suspend fun voidOrder(id: Int): Result<Unit> =
         orderService.voidOrder(id).awaitResult().map { }
+
+    override suspend fun payOrder(request: PaymentRequest): Result<Order> =
+        unwrap(orderService.payOrder(request), "Empty payment response")
+
+    override suspend fun loadSalesReport(start: String, end: String): Result<List<SalesReportRow>> =
+        unwrap(orderService.salesReport(start, end), "Empty sales report response")
+
+    override suspend fun loadDailyReport(start: String, end: String): Result<List<DailyReportRow>> =
+        unwrap(orderService.dailyReport(start, end), "Empty daily report response")
+
+    override suspend fun loadOrderVolume(start: String, end: String): Result<OrderVolume> =
+        unwrap(orderService.orderVolume(start, end), "Empty order volume response")
 
     override suspend fun loadTableOrders(tableNumber: String): Result<TableOrdersResponse> =
         unwrap(orderService.tableOrders(tableNumber), "Empty table orders response")
@@ -58,6 +60,24 @@ class DefaultOrderRepository @Inject constructor(
 
     override suspend fun applyTableDiscount(request: TableDiscountRequest): Result<List<Order>> =
         unwrap(orderService.applyTableDiscount(request), "Empty discount response")
+
+    override suspend fun mergeTables(
+        sourceTableNumber: String,
+        targetTableNumber: String,
+    ): Result<TableMergeGroup> =
+        unwrap(
+            orderService.mergeTables(TableMergeRequest(sourceTableNumber, targetTableNumber)),
+            "Empty merge response",
+        )
+
+    override suspend fun unmergeTable(tableNumber: String): Result<TableMergeGroup> =
+        unwrap(
+            orderService.unmergeTable(TableUnmergeRequest(tableNumber)),
+            "Empty unmerge response",
+        )
+
+    override suspend fun loadMergeGroups(): Result<List<TableMergeGroup>> =
+        unwrap(orderService.mergeGroups(), "Empty merge groups response")
 
     private suspend fun <T : Any> unwrap(call: Call<ApiResponse<T>>, emptyMessage: String): Result<T> =
         call.awaitResult().mapCatching { body ->

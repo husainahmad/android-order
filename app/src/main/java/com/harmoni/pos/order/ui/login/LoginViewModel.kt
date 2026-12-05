@@ -3,15 +3,15 @@ package com.harmoni.pos.order.ui.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.harmoni.pos.order.R
+import com.harmoni.pos.order.core.storage.DeviceStore
+import com.harmoni.pos.order.core.storage.TokenStore
 import com.harmoni.pos.order.data.model.DeviceConfiguration
-import com.harmoni.pos.order.data.remote.DeviceAddressManager
-import com.harmoni.pos.order.data.remote.DeviceModeManager
-import com.harmoni.pos.order.data.remote.TokenManager
 import com.harmoni.pos.order.data.repository.ApiException
-import com.harmoni.pos.order.data.repository.AuthRepository
-import com.harmoni.pos.order.data.repository.DeviceRepository
-import com.harmoni.pos.order.data.repository.DeviceValidation
-import com.harmoni.pos.order.data.repository.MenuRepository
+import com.harmoni.pos.order.data.repository.toUserMessage
+import com.harmoni.pos.order.domain.model.DeviceValidation
+import com.harmoni.pos.order.domain.repository.AuthRepository
+import com.harmoni.pos.order.domain.repository.DeviceRepository
+import com.harmoni.pos.order.domain.repository.MenuRepository
 import com.harmoni.pos.order.util.StringProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -29,6 +29,9 @@ class LoginViewModel @Inject constructor(
     private val strings: StringProvider,
     private val authRepository: AuthRepository,
     private val deviceRepository: DeviceRepository,
+    private val menuRepository: MenuRepository,
+    private val tokenStore: TokenStore,
+    private val deviceStore: DeviceStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LoginUiState())
@@ -49,6 +52,10 @@ class LoginViewModel @Inject constructor(
         _state.update { it.copy(passwordVisible = !it.passwordVisible) }
     }
 
+    fun clearError() {
+        _state.update { it.copy(error = null) }
+    }
+
     fun login() {
         val current = _state.value
         if (current.isLoading) return
@@ -67,7 +74,7 @@ class LoginViewModel @Inject constructor(
             if (auth == null) {
                 val throwable = loginResult.exceptionOrNull()
                 _state.update {
-                    it.copy(isLoading = false, error = loginFailureMessage(throwable))
+                    it.copy(isLoading = false, error = throwable.toUserMessage("Login failed", silentAuth = false))
                 }
                 return@launch
             }
@@ -86,30 +93,30 @@ class LoginViewModel @Inject constructor(
                     return@launch
                 }
                 _state.update {
-                    it.copy(isLoading = false, error = userFailureMessage(userFailure))
+                    it.copy(isLoading = false, error = userFailure.toUserMessage("Failed to load user", silentAuth = false))
                 }
                 return@launch
             }
 
-            when (val validation = deviceRepository.validate(DeviceAddressManager.get())) {
+            when (val validation = deviceRepository.validate(deviceStore.address())) {
                 DeviceValidation.QuickOrder -> {
-                    MenuRepository.onAuthenticated(username)
-                    MenuRepository.prefetchCategories()
+                    menuRepository.onAuthenticated(username)
+                    menuRepository.prefetch()
                     _state.update { it.copy(isLoading = false, error = null) }
                     _events.send(LoginEvent.LoggedIn)
                 }
 
                 is DeviceValidation.TableOrder -> {
-                    MenuRepository.onAuthenticated(username)
-                    MenuRepository.prefetchCategories()
-                    DeviceModeManager.save(DeviceConfiguration.MODE_TABLE_ORDER)
+                    menuRepository.onAuthenticated(username)
+                    menuRepository.prefetch()
+                    deviceStore.saveMode(DeviceConfiguration.MODE_TABLE_ORDER)
                     _state.update { it.copy(isLoading = false, error = null) }
                     _events.send(LoginEvent.TableOrderMode)
                 }
 
                 DeviceValidation.MissingAddress -> {
-                    TokenManager.clearTokens()
-                    DeviceModeManager.clear()
+                    tokenStore.clear()
+                    deviceStore.clearMode()
                     _state.update {
                         it.copy(
                             isLoading = false,
@@ -120,8 +127,8 @@ class LoginViewModel @Inject constructor(
                 }
 
                 is DeviceValidation.Unsupported -> {
-                    TokenManager.clearTokens()
-                    DeviceModeManager.save(validation.mode)
+                    tokenStore.clear()
+                    deviceStore.saveMode(validation.mode)
                     _state.update { it.copy(isLoading = false, error = null) }
                     val displayMode = validation.mode.ifEmpty {
                         strings.get(R.string.device_mode_unknown)
@@ -130,8 +137,8 @@ class LoginViewModel @Inject constructor(
                 }
 
                 is DeviceValidation.Failure -> {
-                    TokenManager.clearTokens()
-                    DeviceModeManager.clear()
+                    tokenStore.clear()
+                    deviceStore.clearMode()
                     _state.update {
                         it.copy(isLoading = false, error = deviceFailureMessage(validation.detail))
                     }
@@ -142,20 +149,6 @@ class LoginViewModel @Inject constructor(
             }
         }
     }
-
-    private fun loginFailureMessage(throwable: Throwable?): String =
-        if (throwable is ApiException) {
-            "Login failed: HTTP ${throwable.code}"
-        } else {
-            "Network error: ${throwable?.message.orEmpty()}"
-        }
-
-    private fun userFailureMessage(throwable: Throwable): String =
-        if (throwable is ApiException) {
-            "Failed to load user: HTTP ${throwable.code}"
-        } else {
-            "Network error: ${throwable.message.orEmpty()}"
-        }
 
     private fun deviceFailureMessage(detail: String): String {
         val safeDetail = detail.ifBlank { strings.get(R.string.device_validation_unknown) }

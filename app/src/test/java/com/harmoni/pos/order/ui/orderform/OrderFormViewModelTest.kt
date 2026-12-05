@@ -14,7 +14,7 @@ class OrderFormViewModelTest {
 
     @Test
     fun ensureActiveTabCreatesFirstOrder() {
-        val vm = OrderFormViewModel()
+        val vm = newOrderFormViewModel()
         vm.ensureActiveTab()
 
         assertEquals(1, vm.tabsFlow.value.size)
@@ -25,7 +25,7 @@ class OrderFormViewModelTest {
 
     @Test
     fun createNewTabAddsNumberedTabsAndActivatesNewest() {
-        val vm = OrderFormViewModel()
+        val vm = newOrderFormViewModel()
         vm.ensureActiveTab()
         vm.createNewTab()
         vm.createNewTab()
@@ -41,7 +41,7 @@ class OrderFormViewModelTest {
 
     @Test
     fun eachTabKeepsItsOwnCart() {
-        val vm = OrderFormViewModel()
+        val vm = newOrderFormViewModel()
         vm.ensureActiveTab()
         vm.createNewTab()
 
@@ -67,7 +67,7 @@ class OrderFormViewModelTest {
 
     @Test
     fun eachTabKeepsItsOwnCustomerDiscountRemark() {
-        val vm = OrderFormViewModel()
+        val vm = newOrderFormViewModel()
         vm.ensureActiveTab()
         vm.createNewTab()
 
@@ -97,7 +97,7 @@ class OrderFormViewModelTest {
 
     @Test
     fun removeActiveTabMovesToNextTabOrReturnsMinusOne() {
-        val vm = OrderFormViewModel()
+        val vm = newOrderFormViewModel()
         vm.ensureActiveTab()
         vm.createNewTab()
         vm.createNewTab()
@@ -122,7 +122,7 @@ class OrderFormViewModelTest {
 
     @Test
     fun removeActiveTabClearsConfirmedOrder() {
-        val vm = OrderFormViewModel()
+        val vm = newOrderFormViewModel()
         vm.ensureActiveTab()
         vm.removeActiveTab()
         assertNull(vm.confirmedOrderFlow.value)

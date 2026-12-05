@@ -1,30 +1,14 @@
 package com.harmoni.pos.order.data.repository
 
-import android.content.Context
+import com.harmoni.pos.order.core.storage.DeviceStore
 import com.harmoni.pos.order.data.model.DeviceConfiguration
-import com.harmoni.pos.order.data.remote.DeviceModeManager
 import com.harmoni.pos.order.data.remote.MenuService
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.harmoni.pos.order.domain.model.DeviceValidation
+import com.harmoni.pos.order.domain.repository.DeviceRepository
 import javax.inject.Inject
 
-sealed interface DeviceValidation {
-    data object QuickOrder : DeviceValidation
-    data class TableOrder(val tableIds: List<Int>) : DeviceValidation
-    data class Unsupported(val mode: String) : DeviceValidation
-    data object MissingAddress : DeviceValidation
-    data class Failure(
-        val httpCode: Int?,
-        val detail: String,
-        val promptForAddress: Boolean,
-    ) : DeviceValidation
-}
-
-interface DeviceRepository {
-    suspend fun validate(address: String): DeviceValidation
-}
-
 class DefaultDeviceRepository @Inject constructor(
-    @ApplicationContext private val context: Context,
+    private val deviceStore: DeviceStore,
     private val menuService: MenuService,
 ) : DeviceRepository {
 
@@ -39,11 +23,11 @@ class DefaultDeviceRepository @Inject constructor(
                     val mode = configuration.resolveMode()
                     when (mode) {
                         DeviceConfiguration.MODE_QUICK_ORDER -> {
-                            DeviceModeManager.save(mode)
+                            deviceStore.saveMode(mode)
                             DeviceValidation.QuickOrder
                         }
                         DeviceConfiguration.MODE_TABLE_ORDER -> {
-                            DeviceModeManager.save(mode)
+                            deviceStore.saveMode(mode)
                             DeviceValidation.TableOrder(configuration.getTableIds())
                         }
                         else -> DeviceValidation.Unsupported(mode)

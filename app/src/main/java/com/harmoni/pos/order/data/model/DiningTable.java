@@ -44,6 +44,32 @@ public class DiningTable implements Serializable {
     public double getRunningTotal() { return runningTotal; }
     public Integer getActiveOrderId() { return activeOrderId; }
 
+    /**
+     * Returns a copy of this table with the floor-plan layout replaced.
+     * The original instance is left untouched so Compose observes a new state.
+     */
+    public DiningTable withLayout(Integer posX, Integer posY, Integer width, Integer height) {
+        DiningTable copy = new DiningTable();
+        copy.id = this.id;
+        copy.name = this.name;
+        copy.zone = this.zone;
+        copy.floorId = this.floorId;
+        copy.floorName = this.floorName;
+        copy.floor = this.floor;
+        copy.capacity = this.capacity;
+        copy.shape = this.shape;
+        copy.posX = posX;
+        copy.posY = posY;
+        copy.width = width;
+        copy.height = height;
+        copy.status = this.status;
+        copy.openedAt = this.openedAt;
+        copy.guestCount = this.guestCount;
+        copy.runningTotal = this.runningTotal;
+        copy.activeOrderId = this.activeOrderId;
+        return copy;
+    }
+
     public boolean isAvailable() {
         return STATUS_AVAILABLE.equalsIgnoreCase(getStatus());
     }

@@ -11,8 +11,11 @@ import com.harmoni.pos.order.data.model.PaymentRequest;
 import com.harmoni.pos.order.data.model.SalesReportRow;
 import com.harmoni.pos.order.data.model.Settlement;
 import com.harmoni.pos.order.data.model.TableDiscountRequest;
+import com.harmoni.pos.order.data.model.TableMergeGroup;
+import com.harmoni.pos.order.data.model.TableMergeRequest;
 import com.harmoni.pos.order.data.model.TableOrdersResponse;
 import com.harmoni.pos.order.data.model.TablePaymentRequest;
+import com.harmoni.pos.order.data.model.TableUnmergeRequest;
 
 import java.util.List;
 
@@ -52,6 +55,15 @@ public interface OrderService {
 
     @POST("api/v1/order/table/discount")
     Call<ApiResponse<List<Order>>> applyTableDiscount(@Body TableDiscountRequest request);
+
+    @POST("api/v1/order/table/merge")
+    Call<ApiResponse<TableMergeGroup>> mergeTables(@Body TableMergeRequest request);
+
+    @POST("api/v1/order/table/unmerge")
+    Call<ApiResponse<TableMergeGroup>> unmergeTable(@Body TableUnmergeRequest request);
+
+    @GET("api/v1/order/table/merges")
+    Call<ApiResponse<List<TableMergeGroup>>> mergeGroups();
 
     @PUT("api/v1/order/{id}/void")
     Call<ApiResponse<Object>> voidOrder(@Path("id") int orderId);

@@ -38,6 +38,8 @@ class OrderDetailScreenTest {
                     onPrintKitchen = {},
                     onPay = {},
                     onVoid = {},
+                    receiptPreview = "receipt",
+                    kitchenPreview = "kitchen",
                 )
             }
         }
@@ -69,6 +71,8 @@ class OrderDetailScreenTest {
                     onPrintKitchen = {},
                     onPay = {},
                     onVoid = {},
+                    receiptPreview = "receipt",
+                    kitchenPreview = "kitchen",
                 )
             }
         }
@@ -96,6 +100,8 @@ class OrderDetailScreenTest {
                     onPrintKitchen = {},
                     onPay = {},
                     onVoid = {},
+                    receiptPreview = "receipt",
+                    kitchenPreview = "kitchen",
                 )
             }
         }

@@ -1,20 +1,22 @@
 package com.harmoni.pos.order.ui.orderform
 
 import androidx.lifecycle.ViewModel
-import com.harmoni.pos.order.data.model.ApiResponse
+import androidx.lifecycle.viewModelScope
 import com.harmoni.pos.order.data.model.CartItem
 import com.harmoni.pos.order.data.model.Customer
 import com.harmoni.pos.order.data.model.Order
-import com.harmoni.pos.order.data.model.OrderDetailRequest
-import com.harmoni.pos.order.data.model.OrderDetailSkuRequest
-import com.harmoni.pos.order.data.model.OrderRequest
 import com.harmoni.pos.order.data.model.Product
-import com.harmoni.pos.order.data.model.ProductCustomization
 import com.harmoni.pos.order.data.model.SelectedCustomization
 import com.harmoni.pos.order.data.model.Sku
-import com.harmoni.pos.order.data.remote.ApiClient
-import com.harmoni.pos.order.data.remote.MenuService
-import com.harmoni.pos.order.data.remote.OrderService
+import com.harmoni.pos.order.core.printer.ReceiptFormatter
+import com.harmoni.pos.order.core.printer.ReceiptPrinter
+import com.harmoni.pos.order.data.repository.toUserMessage
+import com.harmoni.pos.order.ui.common.ProductCustomizationCallback
+import com.harmoni.pos.order.ui.common.loadProductCustomizations
+import com.harmoni.pos.order.domain.cart.CartLines
+import com.harmoni.pos.order.domain.usecase.CalculateCartTotalsUseCase
+import com.harmoni.pos.order.domain.usecase.LoadProductCustomizationsUseCase
+import com.harmoni.pos.order.domain.usecase.CreateOrderUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.LinkedHashMap
 import java.util.Locale
@@ -23,26 +25,22 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import retrofit2.Call
-import retrofit2.Callback
-import retrofit2.Response
+import kotlinx.coroutines.launch
 
 /**
- * Shared, activity-scoped order workspace state: open order tabs, the active cart,
+ * Activity-scoped order workspace state: open order tabs, the active cart,
  * checkout fields, submission state and the last confirmed order.
  *
- * The internal [OrderTab] is mutable and exposed to the remaining View-based screens
- * through the [LiveData] bridges at the bottom. Compose consumers should collect the
- * `*Flow` properties, which publish immutable snapshots.
+ * Compose consumers collect the `*Flow` properties, which publish immutable snapshots.
  */
 @HiltViewModel
-class OrderFormViewModel @Inject constructor() : ViewModel() {
-
-    interface CustomizationCallback {
-        @JvmSuppressWildcards
-        fun onSuccess(data: List<ProductCustomization>)
-        fun onError(message: String?)
-    }
+class OrderFormViewModel @Inject constructor(
+    private val createOrderUseCase: CreateOrderUseCase,
+    private val calculateCartTotals: CalculateCartTotalsUseCase,
+    private val loadProductCustomizations: LoadProductCustomizationsUseCase,
+    private val printer: ReceiptPrinter,
+    private val formatter: ReceiptFormatter,
+) : ViewModel() {
 
     class OrderTab(@JvmField val id: Int, @JvmField val label: String) {
         @JvmField val items: MutableList<CartItem> = ArrayList()
@@ -81,13 +79,14 @@ class OrderFormViewModel @Inject constructor() : ViewModel() {
         val remark: String,
         val orderType: Int,
         val idempotencyKey: String,
+        val subtotal: Double = 0.0,
+        val discountValue: Double = 0.0,
+        val total: Double = 0.0,
     )
 
     private val tabs = LinkedHashMap<Int, OrderTab>()
     private var activeId = -1
     private var sequence = 0
-    private var confirmCall: Call<ApiResponse<Order>>? = null
-    private val customizationsByProductId = HashMap<Int, List<ProductCustomization>>()
 
     private val _tabs = MutableStateFlow<List<OrderTab>>(emptyList())
     val tabsFlow: StateFlow<List<OrderTab>> = _tabs.asStateFlow()
@@ -109,13 +108,6 @@ class OrderFormViewModel @Inject constructor() : ViewModel() {
 
     private val _confirmedOrder = MutableStateFlow<Order?>(null)
     val confirmedOrderFlow: StateFlow<Order?> = _confirmedOrder.asStateFlow()
-
-    // Repositories/services will be injected as the remaining screens are migrated.
-    private val menuService: MenuService
-        get() = ApiClient.menuService()
-
-    private val orderService: OrderService
-        get() = ApiClient.orderService()
 
     // --- Tab lifecycle ---
 
@@ -187,13 +179,8 @@ class OrderFormViewModel @Inject constructor() : ViewModel() {
         // Typing a name by hand detaches the order from a registered customer: the
         // id would otherwise point at someone the cashier just renamed over.
         val record = tab.customerRecord
-        if (record != null) {
-            val typed = value.trim()
-            val stillNamed = record.nameValue.isNotEmpty() && record.nameValue == typed
-            val identifiedByPhone = record.nameValue.isEmpty() && record.phoneValue == typed
-            if (!stillNamed && !identifiedByPhone) {
-                tab.customerRecord = null
-            }
+        if (record != null && !record.matchesTypedValue(value)) {
+            tab.customerRecord = null
         }
         invalidatePendingOrder(tab)
     }
@@ -217,11 +204,7 @@ class OrderFormViewModel @Inject constructor() : ViewModel() {
 
     fun getLinkedCustomer(typedName: String?): Customer? {
         val tab = getActiveTab() ?: return null
-        val record = tab.customerRecord ?: return null
-        val typed = typedName?.trim().orEmpty()
-        val stillNamed = record.nameValue.isNotEmpty() && record.nameValue == typed
-        val identifiedByPhone = record.nameValue.isEmpty() && record.phoneValue == typed
-        return if (stillNamed || identifiedByPhone) record else null
+        return tab.customerRecord?.takeIf { it.matchesTypedValue(typedName) }
     }
 
     fun setDiscount(value: String) {
@@ -245,47 +228,13 @@ class OrderFormViewModel @Inject constructor() : ViewModel() {
         invalidatePendingOrder(tab)
     }
 
-    fun getActiveDiscount(): Double {
-        val tab = getActiveTab() ?: return 0.0
-        return try {
-            (if (tab.discount.isEmpty()) "0" else tab.discount).toDouble()
-        } catch (_: NumberFormatException) {
-            0.0
-        }
-    }
+    fun getActiveDiscount(): Double = getActiveTab()?.discount.toDiscountValue()
 
     // --- Catalogue ---
 
     /** Resolves and memoises a product's customization groups. */
-    fun loadCustomizations(productId: Int, callback: CustomizationCallback) {
-        val cached = customizationsByProductId[productId]
-        if (cached != null) {
-            callback.onSuccess(cached)
-            return
-        }
-        menuService.productCustomizations(productId)
-            .enqueue(object : Callback<ApiResponse<List<ProductCustomization>>> {
-                override fun onResponse(
-                    call: Call<ApiResponse<List<ProductCustomization>>>,
-                    response: Response<ApiResponse<List<ProductCustomization>>>,
-                ) {
-                    val body = response.body()
-                    val data = body?.data
-                    if (response.isSuccessful && data != null) {
-                        customizationsByProductId[productId] = data
-                        callback.onSuccess(data)
-                    } else {
-                        callback.onError("HTTP ${response.code()}")
-                    }
-                }
-
-                override fun onFailure(
-                    call: Call<ApiResponse<List<ProductCustomization>>>,
-                    t: Throwable,
-                ) {
-                    callback.onError(t.message)
-                }
-            })
+    fun loadCustomizations(productId: Int, callback: ProductCustomizationCallback) {
+        viewModelScope.loadProductCustomizations(loadProductCustomizations, productId, callback)
     }
 
     // --- Cart ---
@@ -315,97 +264,52 @@ class OrderFormViewModel @Inject constructor() : ViewModel() {
         remark: String?,
     ) {
         val tab = getActiveTab() ?: return
-        val qty = maxOf(1, quantity)
-        val note = normalizeRemark(remark)
-        val optionIds = ArrayList<Int>()
-        customizations.forEach { optionIds.addAll(it.repeatedOptionIds) }
-        val key = CartItem.lineKey(product.id, sku.id, optionIds, note)
-        val existing = tab.items.firstOrNull { key == it.lineKey }
-        if (existing != null) {
-            existing.addQuantity(qty)
-            invalidatePendingOrder(tab)
-            publishCart()
-            return
-        }
-        tab.items.add(
-            CartItem(
-                product.id,
-                product.name,
-                product.categoryId,
-                sku.id,
-                sku.name,
-                sku.price,
-                qty,
-                customizations,
-                note,
-            ),
-        )
-        invalidatePendingOrder(tab)
-        publishCart()
-    }
-
-    /** Trims a kitchen note; whitespace-only input means no note. */
-    private fun normalizeRemark(value: String?): String? {
-        if (value == null) return null
-        return value.trim().ifEmpty { null }
-    }
-
-    fun increment(productId: Int, skuId: Int) {
-        val tab = getActiveTab() ?: return
-        val item = tab.items.firstOrNull {
-            it.productId == productId && it.skuId == skuId
-        }
-        if (item != null) {
-            item.addQuantity(1)
-            invalidatePendingOrder(tab)
-        }
-        publishCart()
-    }
-
-    fun decrement(productId: Int, skuId: Int) {
-        val tab = getActiveTab() ?: return
-        val item = tab.items.firstOrNull {
-            it.productId == productId && it.skuId == skuId
-        }
-        if (item != null) {
-            item.addQuantity(-1)
-            if (item.quantity <= 0) tab.items.remove(item)
-        }
+        CartLines.add(tab.items, product, sku, customizations, quantity, remark)
         invalidatePendingOrder(tab)
         publishCart()
     }
 
     fun increment(lineKey: String) {
         val tab = getActiveTab() ?: return
-        val item = tab.items.firstOrNull { lineKey == it.lineKey }
-        if (item != null) {
-            item.addQuantity(1)
-            invalidatePendingOrder(tab)
-        }
+        CartLines.increment(tab.items, lineKey)
+        invalidatePendingOrder(tab)
         publishCart()
     }
 
     fun decrement(lineKey: String) {
         val tab = getActiveTab() ?: return
-        val item = tab.items.firstOrNull { lineKey == it.lineKey }
-        if (item != null) {
-            item.addQuantity(-1)
-            if (item.quantity <= 0) tab.items.remove(item)
-        }
+        CartLines.decrement(tab.items, lineKey)
         invalidatePendingOrder(tab)
         publishCart()
     }
 
     fun removeLine(lineKey: String) {
         val tab = getActiveTab() ?: return
-        tab.items.removeAll { lineKey == it.lineKey }
+        CartLines.remove(tab.items, lineKey)
         invalidatePendingOrder(tab)
         publishCart()
     }
 
     fun getSubtotal(): Double {
-        val tab = getActiveTab() ?: return 0.0
-        return tab.items.sumOf { it.lineTotal }
+        val items = getActiveTab()?.items?.toList() ?: return 0.0
+        return calculateCartTotals(items, 0.0).subtotal
+    }
+
+    // --- Printing ---
+
+    fun buildKitchenText(): String {
+        val tab = getActiveTab() ?: return ""
+        return formatter.cartKitchen(tab.items.toList(), tab.customer)
+    }
+
+    fun needsKitchenPrintPermission(): Boolean = printer.needsBluetoothPermission()
+
+    fun printKitchen(onResult: (Boolean, String?) -> Unit) {
+        printer.print(
+            text = buildKitchenText(),
+            onSuccess = { onResult(true, null) },
+            onError = { message -> onResult(false, message) },
+        )
     }
 
     // --- Confirm ---
@@ -418,89 +322,27 @@ class OrderFormViewModel @Inject constructor() : ViewModel() {
             return
         }
         _submitting.value = true
-        val request = buildRequest(tab, customerName, discount, remark, orderType)
-        confirmCall?.cancel()
-        val call = orderService.confirmOrder(request, tab.idempotencyKey)
-        confirmCall = call
-        call.enqueue(object : Callback<ApiResponse<Order>> {
-            override fun onResponse(
-                call: Call<ApiResponse<Order>>,
-                response: Response<ApiResponse<Order>>,
-            ) {
-                if (call.isCanceled) return
-                _submitting.value = false
-                val data = response.body()?.data
-                if (response.isSuccessful && data != null) {
-                    _confirmedOrder.value = data
-                    _error.value = ""
-                } else if (response.code() == 401 || response.code() == 403) {
-                    // Session expiry is handled globally via SessionManager.
-                } else {
-                    _error.value = "Confirm order failed: HTTP ${response.code()}"
-                }
-            }
-
-            override fun onFailure(call: Call<ApiResponse<Order>>, t: Throwable) {
-                if (call.isCanceled) return
-                _submitting.value = false
-                _error.value = "Network error: ${t.message}"
-            }
-        })
-    }
-
-    override fun onCleared() {
-        confirmCall?.cancel()
-        super.onCleared()
-    }
-
-    private fun buildRequest(
-        tab: OrderTab,
-        customerName: String,
-        discount: String,
-        remark: String,
-        orderType: Int,
-    ): OrderRequest {
-        // Group by product AND line note. The order service stores the note on
-        // order_details, so two SKUs of the same product with different notes must
-        // travel as two groups or one instruction would be lost.
-        val grouped = LinkedHashMap<String, MutableList<CartItem>>()
-        for (item in tab.items) {
-            val key = "${item.productId}|${item.remark}"
-            grouped.getOrPut(key) { ArrayList() }.add(item)
-        }
-        val details = ArrayList<OrderDetailRequest>()
-        for (group in grouped.values) {
-            val skus = group.map {
-                OrderDetailSkuRequest(
-                    it.skuId,
-                    it.skuName,
-                    it.quantity,
-                    it.customizationRequests,
-                )
-            }
-            val first = group.first()
-            details.add(
-                OrderDetailRequest(
-                    first.productId,
-                    first.productName,
-                    first.categoryId,
-                    skus,
-                    first.remark,
-                ),
+        viewModelScope.launch {
+            val result = createOrderUseCase(
+                items = tab.items.toList(),
+                customerName = customerName,
+                discount = discount,
+                remark = remark,
+                orderType = orderType,
+                linkedCustomer = getLinkedCustomer(customerName),
+                idempotencyKey = tab.idempotencyKey,
             )
+            result.fold(
+                onSuccess = { order ->
+                    _confirmedOrder.value = order
+                    _error.value = ""
+                },
+                onFailure = { throwable ->
+                    _error.value = throwable.toUserMessage("Confirm order failed") ?: ""
+                },
+            )
+            _submitting.value = false
         }
-        val linked = getLinkedCustomer(customerName)
-        val customerId = linked?.id?.toInt() ?: OrderRequest.NO_CUSTOMER_ID
-        val customerPhone = linked?.phoneValue ?: ""
-        return OrderRequest(
-            orderType,
-            customerName,
-            customerId,
-            customerPhone,
-            remark,
-            details,
-            discount,
-        )
     }
 
     /** Any order-affecting edit rotates the idempotency key and drops the stale order. */
@@ -520,10 +362,33 @@ class OrderFormViewModel @Inject constructor() : ViewModel() {
 
     private fun publishActive() {
         _activeTabId.value = activeId
-        _activeTab.value = tabs[activeId]?.toState()
+        val tab = tabs[activeId]
+        _activeTab.value = if (tab == null) {
+            null
+        } else {
+            val totals = calculateCartTotals(
+                tab.items.map { it.copy() },
+                tab.discount.toDiscountValue(),
+            )
+            tab.toState().copy(
+                subtotal = totals.subtotal,
+                discountValue = totals.discountValue,
+                total = totals.total,
+            )
+        }
     }
 
     private fun publishCart() {
         _cart.value = tabs[activeId]?.items?.map { it.copy() } ?: emptyList()
     }
+
 }
+
+private fun Customer.matchesTypedValue(value: String?): Boolean {
+    val typed = value?.trim().orEmpty()
+    val stillNamed = nameValue.isNotEmpty() && nameValue == typed
+    val identifiedByPhone = nameValue.isEmpty() && phoneValue == typed
+    return stillNamed || identifiedByPhone
+}
+
+private fun String?.toDiscountValue(): Double = this?.toDoubleOrNull() ?: 0.0

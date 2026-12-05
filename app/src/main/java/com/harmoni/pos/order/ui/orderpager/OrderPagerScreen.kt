@@ -56,25 +56,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.harmoni.pos.order.R
-import com.harmoni.pos.order.data.model.Product
-import com.harmoni.pos.order.data.model.ProductCustomization
-import com.harmoni.pos.order.data.model.SelectedCustomization
-import com.harmoni.pos.order.data.model.Sku
-import com.harmoni.pos.order.data.remote.TokenManager
-import com.harmoni.pos.order.data.repository.MenuRepository
-import com.harmoni.pos.order.print.PrinterManager
 import com.harmoni.pos.order.ui.designsystem.PosBottomBar
 import com.harmoni.pos.order.ui.designsystem.PosBrandMark
 import com.harmoni.pos.order.ui.designsystem.PosUserAvatar
 import com.harmoni.pos.order.ui.designsystem.StatusIndicator
-import com.harmoni.pos.order.ui.orderform.MenuState
+import com.harmoni.pos.order.ui.common.openProductDetail
+import com.harmoni.pos.order.ui.menu.MenuViewModel
 import com.harmoni.pos.order.ui.orderform.OrderFormScreen
 import com.harmoni.pos.order.ui.orderform.OrderFormViewModel
-import com.harmoni.pos.order.ui.orderform.ProductDetailDialog
 import com.harmoni.pos.order.ui.orderform.showCustomerPicker
 import com.harmoni.pos.order.ui.orders.OrdersPage
 import com.harmoni.pos.order.ui.orders.StoreInfoDialog
 import com.harmoni.pos.order.ui.payment.PaymentViewModel
+import com.harmoni.pos.order.ui.printer.PrinterStatusViewModel
+import com.harmoni.pos.order.ui.session.SessionViewModel
 import com.harmoni.pos.order.ui.settings.rememberSettingsLauncher
 import com.harmoni.pos.order.ui.theme.ThemeController
 import com.harmoni.pos.order.util.findFragmentActivity
@@ -93,24 +88,23 @@ fun OrderPagerRoute(
     val scope = rememberCoroutineScope()
     var tabToClose by remember { mutableStateOf<OrderFormViewModel.OrderTab?>(null) }
     val openSettings = rememberSettingsLauncher(onLogout)
-    val username = remember { TokenManager.getUsername().orEmpty() }
+    val session: SessionViewModel = hiltViewModel()
+    val username = remember(session) { session.username }
 
     val online = rememberNetworkOnline()
-    val printerReady = rememberPrinterReady()
-    val menuRepository = remember { MenuRepository() }
-    val menuStates by remember { mutableStateOf<MutableMap<Int, MenuState>>(mutableMapOf()) }
-    val storeName = remember {
-        TokenManager.getStoreName().takeIf { !it.isNullOrBlank() }
-            ?: ""
+    val printerStatus: PrinterStatusViewModel = hiltViewModel()
+    val printerReady by printerStatus.ready.collectAsStateWithLifecycle()
+    val printerLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(printerLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) printerStatus.refresh()
+        }
+        printerLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { printerLifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val storeName = remember(session) { session.storeName }
 
     val currentTabs by rememberUpdatedState(tabs)
-
-    LaunchedEffect(Unit) {
-        // Warm the category cache while the workspace mounts so the first order tab
-        // does not have to wait on the network to draw its category rail.
-        MenuRepository.prefetchCategories()
-    }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { page ->
@@ -189,7 +183,14 @@ fun OrderPagerRoute(
             Row(
                 modifier = Modifier
                     .height(40.dp)
-                    .clickable { StoreInfoDialog.show(context) }
+                    .clickable {
+                        StoreInfoDialog.show(
+                            context,
+                            session.storeName,
+                            session.chainName,
+                            session.brandName,
+                        )
+                    }
                     .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -248,11 +249,9 @@ fun OrderPagerRoute(
             } else {
                 val tab = tabs.getOrNull(page - 1)
                 if (tab != null) {
-                    val tabMenuState = menuStates.getOrPut(tab.id) { MenuState(menuRepository) }
                     OrderFormPage(
                         tabId = tab.id,
                         viewModel = viewModel,
-                        menuState = tabMenuState,
                     )
                 }
             }
@@ -294,18 +293,23 @@ fun OrderPagerRoute(
 private fun OrderFormPage(
     tabId: Int,
     viewModel: OrderFormViewModel,
-    menuState: MenuState,
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findFragmentActivity() }
     val paymentViewModel: PaymentViewModel = hiltViewModel(key = "payment-$tabId")
+    val menuViewModel: MenuViewModel = hiltViewModel(key = "menu-$tabId")
 
     OrderFormScreen(
         viewModel = viewModel,
         paymentViewModel = paymentViewModel,
-        menuState = menuState,
+        menuViewModel = menuViewModel,
         onProductClick = { product ->
-            openProduct(viewModel, product, activity?.supportFragmentManager)
+            openProductDetail(
+                manager = activity?.supportFragmentManager,
+                product = product,
+                loadCustomizations = viewModel::loadCustomizations,
+                onAdd = { p, s, c, q, n -> viewModel.addToCart(p, s, c, q, n) },
+            )
         },
         onCustomerClick = {
             showCustomerPicker(
@@ -315,57 +319,6 @@ private fun OrderFormPage(
             )
         },
     )
-}
-
-private fun openProduct(
-    viewModel: OrderFormViewModel,
-    product: Product,
-    manager: androidx.fragment.app.FragmentManager?,
-) {
-    if (manager == null) return
-    viewModel.loadCustomizations(
-        product.id,
-        object : OrderFormViewModel.CustomizationCallback {
-            override fun onSuccess(data: List<ProductCustomization>) {
-                showProduct(product, data, viewModel, manager)
-            }
-
-            override fun onError(message: String?) {
-                showProduct(product, emptyList(), viewModel, manager)
-            }
-        },
-    )
-}
-
-private fun showProduct(
-    product: Product,
-    customizations: List<ProductCustomization>,
-    viewModel: OrderFormViewModel,
-    manager: androidx.fragment.app.FragmentManager,
-) {
-    val skus = product.skus.orEmpty()
-    if (customizations.isEmpty() && skus.size == 1) {
-        viewModel.addToCart(product, skus[0])
-        return
-    }
-    val dialog = ProductDetailDialog()
-    dialog.setProduct(product)
-    dialog.setCustomizations(customizations)
-    dialog.setInitialNote("")
-    dialog.setOnSkuListener(
-        object : ProductDetailDialog.OnSkuListener {
-            override fun onAdd(
-                product: Product,
-                sku: Sku,
-                customizations: List<SelectedCustomization>,
-                quantity: Int,
-                note: String?,
-            ) {
-                viewModel.addToCart(product, sku, customizations, quantity, note)
-            }
-        },
-    )
-    dialog.show(manager, "product_detail")
 }
 
 @Composable
@@ -477,34 +430,10 @@ private fun rememberNetworkOnline(): Boolean {
     return online
 }
 
-@Composable
-private fun rememberPrinterReady(): Boolean {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var ready by remember { mutableStateOf(isPrinterReady()) }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                ready = isPrinterReady()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    return ready
-}
-
 private fun isOnline(context: Context): Boolean {
     val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         ?: return false
     val network = manager.activeNetwork ?: return false
     val capabilities = manager.getNetworkCapabilities(network) ?: return false
     return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-}
-
-private fun isPrinterReady(): Boolean {
-    var ready = PrinterManager.getAddress().orEmpty().isNotBlank()
-    if (PrinterManager.TYPE_BLUETOOTH == PrinterManager.getType()) {
-        ready = ready && PrinterManager.isBluetoothPermissionGranted()
-    }
-    return ready
 }

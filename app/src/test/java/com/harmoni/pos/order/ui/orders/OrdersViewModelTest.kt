@@ -5,7 +5,9 @@ import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.OrderPageResponse
 import com.harmoni.pos.order.data.model.Settlement
 import com.harmoni.pos.order.data.repository.ApiException
-import com.harmoni.pos.order.data.repository.OrderRepository
+import com.harmoni.pos.order.domain.repository.OrderRepository
+import com.harmoni.pos.order.ui.FakeReceiptFormatter
+import com.harmoni.pos.order.ui.FakeReceiptPrinter
 import com.harmoni.pos.order.ui.login.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -37,7 +39,7 @@ class OrdersViewModelTest {
                 ),
             ),
         )
-        val viewModel = OrdersViewModel(repository)
+        val viewModel = OrdersViewModel(repository, FakeReceiptPrinter(), FakeReceiptFormatter())
 
         viewModel.loadOrders()
         advanceUntilIdle()
@@ -66,7 +68,7 @@ class OrdersViewModelTest {
                 ),
             ),
         )
-        val viewModel = OrdersViewModel(repository)
+        val viewModel = OrdersViewModel(repository, FakeReceiptPrinter(), FakeReceiptFormatter())
 
         viewModel.loadOrders()
         advanceUntilIdle()
@@ -99,7 +101,7 @@ class OrdersViewModelTest {
                 ),
             ),
         )
-        val viewModel = OrdersViewModel(repository)
+        val viewModel = OrdersViewModel(repository, FakeReceiptPrinter(), FakeReceiptFormatter())
 
         viewModel.loadOrders()
         advanceUntilIdle()
@@ -114,7 +116,7 @@ class OrdersViewModelTest {
     @Test
     fun settlementSuccessSetsDialogState() = runTest {
         val repository = FakeOrderRepository(settlementResult = Result.success(settlement()))
-        val viewModel = OrdersViewModel(repository)
+        val viewModel = OrdersViewModel(repository, FakeReceiptPrinter(), FakeReceiptFormatter())
 
         viewModel.loadSettlement()
         advanceUntilIdle()
@@ -129,7 +131,7 @@ class OrdersViewModelTest {
         val repository = FakeOrderRepository(
             settlementResult = Result.failure(ApiException(500, "boom")),
         )
-        val viewModel = OrdersViewModel(repository)
+        val viewModel = OrdersViewModel(repository, FakeReceiptPrinter(), FakeReceiptFormatter())
 
         viewModel.loadSettlement()
         advanceUntilIdle()
@@ -146,7 +148,7 @@ class OrdersViewModelTest {
         val repository = FakeOrderRepository(
             pageResults = mutableListOf(Result.failure(ApiException(401, "expired"))),
         )
-        val viewModel = OrdersViewModel(repository)
+        val viewModel = OrdersViewModel(repository, FakeReceiptPrinter(), FakeReceiptFormatter())
 
         viewModel.loadOrders()
         advanceUntilIdle()

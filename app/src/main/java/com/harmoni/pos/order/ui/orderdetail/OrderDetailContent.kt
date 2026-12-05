@@ -55,7 +55,6 @@ import com.harmoni.pos.order.data.model.OrderDetailSku
 import com.harmoni.pos.order.data.model.PaymentMethods
 import com.harmoni.pos.order.ui.common.OrderStatusBadge
 import com.harmoni.pos.order.util.CurrencyUtils
-import com.harmoni.pos.order.util.PrintUtils
 import com.harmoni.pos.order.util.TimeUtils
 
 @Composable
@@ -67,6 +66,8 @@ fun OrderDetailRoute(
     onPrintReceipt: () -> Unit,
     onPrintKitchen: () -> Unit,
     onPay: () -> Unit,
+    receiptPreview: String,
+    kitchenPreview: String,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -88,6 +89,8 @@ fun OrderDetailRoute(
         onPrintKitchen = onPrintKitchen,
         onPay = onPay,
         onVoid = { viewModel.voidOrder(order.getId()) },
+        receiptPreview = receiptPreview,
+        kitchenPreview = kitchenPreview,
     )
 }
 
@@ -102,6 +105,8 @@ fun OrderDetailScreen(
     onPrintKitchen: () -> Unit,
     onPay: () -> Unit,
     onVoid: () -> Unit,
+    receiptPreview: String,
+    kitchenPreview: String,
     modifier: Modifier = Modifier,
 ) {
     var preview by remember { mutableStateOf(PreviewTab.Items) }
@@ -133,9 +138,9 @@ fun OrderDetailScreen(
                 when (preview) {
                     PreviewTab.Items -> OrderItemsList(order = order)
                     PreviewTab.Receipt ->
-                        TextPreview(text = PrintUtils.buildReceiptText(order))
+                        TextPreview(text = receiptPreview)
                     PreviewTab.Kitchen ->
-                        TextPreview(text = PrintUtils.buildKitchenText(order))
+                        TextPreview(text = kitchenPreview)
                 }
             }
         }

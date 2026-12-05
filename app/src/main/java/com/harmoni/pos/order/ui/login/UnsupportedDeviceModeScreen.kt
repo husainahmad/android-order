@@ -28,13 +28,13 @@ import androidx.fragment.app.FragmentResultListener
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.DeviceConfiguration
-import com.harmoni.pos.order.data.remote.DeviceAddressManager
 import com.harmoni.pos.order.ui.common.DeviceAddressDialogFragment
 import com.harmoni.pos.order.util.findFragmentActivity
 
 @Composable
 fun UnsupportedDeviceModeScreen(
     mode: String,
+    deviceAddress: String = "",
     onChangeDeviceAddress: () -> Unit,
     onBackToSignIn: () -> Unit,
     modifier: Modifier = Modifier,
@@ -94,7 +94,7 @@ fun UnsupportedDeviceModeScreen(
         Text(
             text = stringResource(
                 R.string.unsupported_mode_address,
-                DeviceAddressManager.get(),
+                deviceAddress,
             ),
             modifier = Modifier
                 .fillMaxWidth()

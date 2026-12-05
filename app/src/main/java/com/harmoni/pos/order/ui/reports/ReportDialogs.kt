@@ -42,7 +42,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +59,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 @Composable
 fun SalesReportDialog(
@@ -72,6 +72,13 @@ fun SalesReportDialog(
     var picking by remember { mutableStateOf<DateTarget?>(null) }
 
     LaunchedEffect(Unit) { viewModel.load(startDate, endDate) }
+
+    LaunchedEffect(state.error) {
+        if (!state.error.isNullOrBlank()) {
+            delay(4_000)
+            viewModel.clearError()
+        }
+    }
 
     val gross = remember(state.rows) { state.rows.sumOf { it.grossSales } }
     val discount = remember(state.rows) { state.rows.sumOf { it.discount } }
@@ -151,6 +158,13 @@ fun DailyReportDialog(
     var picking by remember { mutableStateOf<DateTarget?>(null) }
 
     LaunchedEffect(Unit) { viewModel.load(startDate, endDate) }
+
+    LaunchedEffect(state.error) {
+        if (!state.error.isNullOrBlank()) {
+            delay(4_000)
+            viewModel.clearError()
+        }
+    }
 
     val discount = remember(state.rows) { state.rows.sumOf { it.discount } }
     val net = remember(state.rows) { state.rows.sumOf { it.netSales } }

@@ -75,6 +75,7 @@ import com.harmoni.pos.order.ui.theme.LoginBrandTextMuted
 import com.harmoni.pos.order.ui.theme.LoginGradientCenter
 import com.harmoni.pos.order.ui.theme.LoginGradientEnd
 import com.harmoni.pos.order.ui.theme.LoginGradientStart
+import kotlinx.coroutines.delay
 
 @Composable
 fun LoginRoute(
@@ -85,6 +86,13 @@ fun LoginRoute(
     onNeedsDeviceAddress: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(state.error) {
+        if (!state.error.isNullOrBlank()) {
+            delay(4_000)
+            viewModel.clearError()
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->

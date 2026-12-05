@@ -2,10 +2,12 @@ package com.harmoni.pos.order.ui.orders
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.harmoni.pos.order.core.printer.ReceiptFormatter
+import com.harmoni.pos.order.core.printer.ReceiptPrinter
 import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.Settlement
-import com.harmoni.pos.order.data.repository.ApiException
-import com.harmoni.pos.order.data.repository.OrderRepository
+import com.harmoni.pos.order.data.repository.toUserMessage
+import com.harmoni.pos.order.domain.repository.OrderRepository
 import com.harmoni.pos.order.util.Pagination
 import com.harmoni.pos.order.util.TimeUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,6 +45,8 @@ data class OrdersUiState(
 @HiltViewModel
 class OrdersViewModel @Inject constructor(
     private val orderRepository: OrderRepository,
+    private val printer: ReceiptPrinter,
+    private val formatter: ReceiptFormatter,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(OrdersUiState())
@@ -70,7 +74,7 @@ class OrdersViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            error = errorMessage(throwable, "Failed to load orders"),
+                            error = throwable.toUserMessage("Failed to load orders"),
                         )
                     }
                 },
@@ -105,7 +109,7 @@ class OrdersViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isLoadingMore = false,
-                            error = errorMessage(throwable, "Failed to load more"),
+                            error = throwable.toUserMessage("Failed to load more"),
                         )
                     }
                 },
@@ -134,12 +138,22 @@ class OrdersViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isLoadingSettlement = false,
-                            dialogError = errorMessage(throwable, "Failed to load settlement"),
+                            dialogError = throwable.toUserMessage("Failed to load settlement"),
                         )
                     }
                 },
             )
         }
+    }
+
+    fun needsPrintPermission(): Boolean = printer.needsBluetoothPermission()
+
+    fun printSettlement(settlement: Settlement, onResult: (Boolean, String?) -> Unit) {
+        printer.print(
+            text = formatter.settlement(settlement),
+            onSuccess = { onResult(true, null) },
+            onError = { message -> onResult(false, message) },
+        )
     }
 
     fun dismissSettlement() {
@@ -150,10 +164,7 @@ class OrdersViewModel @Inject constructor(
         _state.update { it.copy(dialogError = null) }
     }
 
-    private fun errorMessage(throwable: Throwable, apiPrefix: String): String? =
-        when {
-            throwable is ApiException && (throwable.code == 401 || throwable.code == 403) -> null
-            throwable is ApiException -> "$apiPrefix: HTTP ${throwable.code}"
-            else -> "Network error: ${throwable.message.orEmpty()}"
-        }
+    fun clearError() {
+        _state.update { it.copy(error = null) }
+    }
 }

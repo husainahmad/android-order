@@ -55,8 +55,10 @@ import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.Settlement
 import com.harmoni.pos.order.ui.common.OrderPaymentBadge
 import com.harmoni.pos.order.ui.common.OrderStatusBadge
+import com.harmoni.pos.order.ui.designsystem.PosErrorBanner
 import com.harmoni.pos.order.util.CurrencyUtils
 import com.harmoni.pos.order.util.TimeUtils
+import kotlinx.coroutines.delay
 
 @Composable
 fun OrdersRoute(
@@ -72,6 +74,13 @@ fun OrdersRoute(
 
     LaunchedEffect(viewModel) {
         viewModel.loadOrders()
+    }
+
+    LaunchedEffect(state.dialogError) {
+        if (!state.dialogError.isNullOrBlank()) {
+            delay(4_000)
+            viewModel.dismissDialogError()
+        }
     }
 
     state.settlement?.let { settlement ->
@@ -104,6 +113,7 @@ fun OrdersRoute(
         onOrderClick = onShowOrderDetail,
         onRefresh = viewModel::refresh,
         onLoadMore = viewModel::loadMore,
+        onErrorDismiss = viewModel::clearError,
         onDailyReport = onShowDailyReport,
         onSalesReport = onShowSalesReport,
         onSettlement = viewModel::loadSettlement,
@@ -119,6 +129,7 @@ fun OrdersScreen(
     onOrderClick: (Order) -> Unit,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
+    onErrorDismiss: () -> Unit = {},
     onDailyReport: () -> Unit,
     onSalesReport: () -> Unit,
     onSettlement: () -> Unit,
@@ -139,6 +150,7 @@ fun OrdersScreen(
             state = state,
             onOrderClick = onOrderClick,
             onLoadMore = onLoadMore,
+            onErrorDismiss = onErrorDismiss,
             modifier = Modifier.weight(1f),
         )
         OrdersActions(
@@ -212,6 +224,7 @@ private fun OrdersTable(
     state: OrdersUiState,
     onOrderClick: (Order) -> Unit,
     onLoadMore: () -> Unit,
+    onErrorDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -267,17 +280,7 @@ private fun OrdersTable(
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 }
             }
-            state.error?.let { message ->
-                Text(
-                    text = message,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center,
-                )
-            }
+            PosErrorBanner(message = state.error, onDismiss = onErrorDismiss)
         }
     }
 }

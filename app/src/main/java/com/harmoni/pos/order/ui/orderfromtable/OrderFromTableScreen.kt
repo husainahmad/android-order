@@ -27,10 +27,13 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -61,17 +64,15 @@ import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.CartItem
 import com.harmoni.pos.order.data.model.Category
 import com.harmoni.pos.order.data.model.Product
-import com.harmoni.pos.order.data.model.ProductCustomization
-import com.harmoni.pos.order.data.model.ProductPageResponse
-import com.harmoni.pos.order.data.model.SelectedCustomization
-import com.harmoni.pos.order.data.model.Sku
-import com.harmoni.pos.order.data.remote.TokenManager
-import com.harmoni.pos.order.data.repository.MenuRepository
+import com.harmoni.pos.order.ui.common.filterProducts
+import com.harmoni.pos.order.ui.common.openProductDetail
+import com.harmoni.pos.order.ui.common.rememberProductQuantities
 import com.harmoni.pos.order.ui.designsystem.PosBrandMark
+import com.harmoni.pos.order.ui.designsystem.PosErrorBanner
 import com.harmoni.pos.order.ui.designsystem.PosSettingsFooter
-import com.harmoni.pos.order.ui.designsystem.PosTopTab
 import com.harmoni.pos.order.ui.designsystem.PosUserAvatar
-import com.harmoni.pos.order.ui.orderform.ProductDetailDialog
+import com.harmoni.pos.order.ui.menu.MenuViewModel
+import com.harmoni.pos.order.ui.session.SessionViewModel
 import com.harmoni.pos.order.ui.orderform.showCustomerPicker
 import com.harmoni.pos.order.ui.settings.rememberSettingsLauncher
 import com.harmoni.pos.order.ui.theme.ThemeController
@@ -88,8 +89,11 @@ fun OrderFromTableRoute(
     onLogout: () -> Unit,
     onOrderSent: () -> Unit,
     viewModel: OrderFromTableViewModel = hiltViewModel(),
+    menuViewModel: MenuViewModel = hiltViewModel(),
+    sessionViewModel: SessionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val menuState by menuViewModel.state.collectAsStateWithLifecycle()
     val dark by ThemeController.isDark.collectAsState()
     val openSettings = rememberSettingsLauncher(onLogout)
     LaunchedEffect(state.lastSentOrder) {
@@ -97,14 +101,12 @@ fun OrderFromTableRoute(
     }
     val context = LocalContext.current
     val activity = remember(context) { context.findFragmentActivity() }
-    val username = remember { TokenManager.getUsername().orEmpty() }
-    val repository = remember { MenuRepository() }
-    val menuState = remember { TableMenuState(repository) }
+    val username = remember(sessionViewModel) { sessionViewModel.username }
     var query by rememberSaveable { mutableStateOf("") }
     val gridState = rememberLazyGridState()
 
-    LaunchedEffect(menuState) {
-        menuState.loadCategories()
+    LaunchedEffect(menuViewModel) {
+        menuViewModel.loadCategories()
     }
     LaunchedEffect(gridState, menuState.products.size, menuState.hasMore) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
@@ -112,54 +114,9 @@ fun OrderFromTableRoute(
                 if (menuState.hasMore && !menuState.loadingMore &&
                     lastIndex >= menuState.products.size - Pagination.PREFETCH_DISTANCE
                 ) {
-                    menuState.loadNextPage()
+                    menuViewModel.loadNextPage()
                 }
             }
-    }
-
-    fun showProduct(
-        product: Product,
-        customizations: List<ProductCustomization>,
-    ) {
-        val manager = activity?.supportFragmentManager ?: return
-        val skus = product.skus.orEmpty()
-        if (customizations.isEmpty() && skus.size == 1) {
-            viewModel.addToCart(product, skus[0])
-            return
-        }
-        val dialog = ProductDetailDialog()
-        dialog.setProduct(product)
-        dialog.setCustomizations(customizations)
-        dialog.setInitialNote("")
-        dialog.setOnSkuListener(
-            object : ProductDetailDialog.OnSkuListener {
-                override fun onAdd(
-                    product: Product,
-                    sku: Sku,
-                    customizations: List<SelectedCustomization>,
-                    quantity: Int,
-                    note: String?,
-                ) {
-                    viewModel.addToCart(product, sku, customizations, quantity, note)
-                }
-            },
-        )
-        dialog.show(manager, "product_detail")
-    }
-
-    fun openProduct(product: Product) {
-        viewModel.loadCustomizations(
-            product.id,
-            object : OrderFromTableViewModel.CustomizationCallback {
-                override fun onSuccess(data: List<ProductCustomization>) {
-                    showProduct(product, data)
-                }
-
-                override fun onError(message: String?) {
-                    showProduct(product, emptyList())
-                }
-            },
-        )
     }
 
     fun openCustomerPicker() {
@@ -187,17 +144,8 @@ fun OrderFromTableRoute(
     }
 
     val products = menuState.products
-    val normalizedQuery = query.trim()
-    val filtered = remember(products, normalizedQuery) {
-        if (normalizedQuery.isEmpty()) {
-            products
-        } else {
-            products.filter { product -> product.name.contains(normalizedQuery, true) }
-        }
-    }
-    val quantities = remember(state.cart) {
-        state.cart.groupBy { it.productId }.mapValues { entry -> entry.value.sumOf { item -> item.quantity } }
-    }
+    val filtered = remember(products, query) { filterProducts(products, query) }
+    val quantities = rememberProductQuantities(state.cart)
     val newTotal = state.cart.sumOf { it.lineTotal }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -212,6 +160,12 @@ fun OrderFromTableRoute(
                 PosBrandMark(
                     modifier = Modifier.padding(start = 12.dp, end = 10.dp),
                 )
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = stringResource(R.string.back_to_table),
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .weight(1f)
@@ -219,26 +173,23 @@ fun OrderFromTableRoute(
                         .padding(start = 4.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PosTopTab(
-                        label = stringResource(R.string.back_to_table),
-                        selected = false,
-                        onClick = onBack,
-                    )
-                    PosTopTab(
-                        label = stringResource(
+                    Text(
+                        text = stringResource(
                             R.string.add_order_table,
                             state.table?.name.orEmpty().ifBlank { "#$tableId" },
                         ),
-                        selected = true,
-                        onClick = viewModel::load,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
                     )
-                    PosTopTab(
-                        label = state.customer.ifBlank {
-                            stringResource(R.string.add_customer_short)
-                        },
-                        selected = false,
-                        onClick = ::openCustomerPicker,
-                    )
+                    TextButton(onClick = ::openCustomerPicker) {
+                        Text(
+                            state.customer.ifBlank {
+                                stringResource(R.string.add_customer_short)
+                            },
+                        )
+                    }
                     Text(
                         text = tableMeta(
                             state.table?.zone,
@@ -260,16 +211,7 @@ fun OrderFromTableRoute(
                 )
             }
 
-            state.error?.let { message ->
-                Surface(color = MaterialTheme.colorScheme.errorContainer) {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
-            }
+            PosErrorBanner(message = state.error, onDismiss = viewModel::clearError)
             state.lastSentOrder?.let {
                 Surface(color = MaterialTheme.colorScheme.primaryContainer) {
                     Text(
@@ -297,14 +239,23 @@ fun OrderFromTableRoute(
                         onQueryChange = { query = it },
                         categories = menuState.categories,
                         selectedCategoryId = menuState.selectedCategoryId,
-                        onCategorySelect = menuState::selectCategory,
+                        onCategorySelect = menuViewModel::selectCategory,
                         products = filtered,
                         quantities = quantities,
                         loading = menuState.loadingProducts || menuState.loadingMore ||
                             menuState.loadingCategories,
                         error = menuState.error,
                         gridState = gridState,
-                        onProductClick = ::openProduct,
+                        onProductClick = { product ->
+                            openProductDetail(
+                                manager = activity?.supportFragmentManager,
+                                product = product,
+                                loadCustomizations = viewModel::loadCustomizations,
+                                onAdd = { p, s, c, q, n ->
+                                    viewModel.addToCart(p, s, c, q, n)
+                                },
+                            )
+                        },
                         onIncrement = ::incrementProduct,
                         onDecrement = ::decrementProduct,
                         modifier = Modifier
@@ -319,7 +270,7 @@ fun OrderFromTableRoute(
                         onRemove = viewModel::removeLine,
                         onCancelNewItems = {
                             viewModel.clearNewItems()
-                            menuState.clearSelection()
+                            menuViewModel.clearSelection()
                         },
                         onSend = viewModel::sendToKitchen,
                         modifier = Modifier
@@ -720,95 +671,6 @@ private fun SummaryLine(label: String, value: String, emphasized: Boolean = fals
             style = if (emphasized) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             color = if (emphasized) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-class TableMenuState(private val repository: MenuRepository) {
-    var categories by mutableStateOf<List<Category>>(emptyList())
-    var products by mutableStateOf<List<Product>>(emptyList())
-    var selectedCategoryId by mutableStateOf(-1)
-    var selectedCategoryName by mutableStateOf("")
-    var loadingCategories by mutableStateOf(false)
-    var loadingProducts by mutableStateOf(false)
-    var loadingMore by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
-    var hasMore by mutableStateOf(true)
-
-    private var nextCursor: Int? = null
-
-    init {
-        MenuRepository.getCachedCategories()?.let { categories = it }
-    }
-
-    fun loadCategories() {
-        loadingCategories = true
-        error = null
-        repository.getCategories(object : MenuRepository.RepositoryCallback<List<Category>> {
-            override fun onSuccess(data: List<Category>) {
-                categories = data
-                loadingCategories = false
-                if (selectedCategoryId < 0 && data.isNotEmpty()) {
-                    selectCategory(data.first())
-                }
-            }
-
-            override fun onError(message: String?) {
-                loadingCategories = false
-                error = message
-            }
-        })
-    }
-
-    fun selectCategory(category: Category) {
-        selectedCategoryId = category.id
-        selectedCategoryName = category.name
-        loadProducts(reset = true)
-    }
-
-    fun clearSelection() {
-        selectedCategoryId = -1
-        selectedCategoryName = ""
-    }
-
-    fun loadNextPage() {
-        if (!hasMore || loadingMore || loadingProducts) return
-        loadProducts(reset = false)
-    }
-
-    private fun loadProducts(reset: Boolean) {
-        val categoryId = selectedCategoryId
-        if (categoryId < 0) return
-        if (reset) {
-            products = emptyList()
-            nextCursor = null
-            hasMore = true
-            loadingProducts = true
-        } else {
-            loadingMore = true
-        }
-        error = null
-        repository.getProductsPage(
-            categoryId,
-            if (reset) null else nextCursor,
-            Pagination.PAGE_SIZE,
-            object : MenuRepository.RepositoryCallback<ProductPageResponse> {
-                override fun onSuccess(page: ProductPageResponse) {
-                    if (categoryId != selectedCategoryId) return
-                    products = if (reset) page.products else products + page.products
-                    nextCursor = page.nextCursor
-                    hasMore = page.hasMore()
-                    loadingProducts = false
-                    loadingMore = false
-                }
-
-                override fun onError(message: String?) {
-                    if (categoryId != selectedCategoryId) return
-                    loadingProducts = false
-                    loadingMore = false
-                    error = message
-                }
-            },
         )
     }
 }

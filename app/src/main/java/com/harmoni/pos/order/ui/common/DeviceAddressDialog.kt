@@ -33,12 +33,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.DialogFragment
 import com.harmoni.pos.order.R
-import com.harmoni.pos.order.data.remote.DeviceAddressManager
-import com.harmoni.pos.order.data.remote.DeviceModeManager
+import com.harmoni.pos.order.core.storage.DeviceStore
 import com.harmoni.pos.order.ui.theme.KopiHarmoniTheme
 import com.harmoni.pos.order.util.DialogFrame
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class DeviceAddressDialogFragment : DialogFragment() {
+
+    @Inject
+    lateinit var deviceStore: DeviceStore
 
     companion object {
         const val REQUEST_KEY = "device_address"
@@ -59,7 +64,7 @@ class DeviceAddressDialogFragment : DialogFragment() {
             setContent {
                 KopiHarmoniTheme {
                     DeviceAddressDialogBody(
-                        initialAddress = DeviceAddressManager.get(),
+                        initialAddress = deviceStore.address(),
                         onSave = { address -> saveAddress(address) },
                     )
                 }
@@ -82,8 +87,8 @@ class DeviceAddressDialogFragment : DialogFragment() {
     private fun saveAddress(value: String) {
         val address = value.trim()
         if (address.isEmpty()) return
-        DeviceAddressManager.save(address)
-        DeviceModeManager.clear()
+        deviceStore.saveAddress(address)
+        deviceStore.clearMode()
         parentFragmentManager.setFragmentResult(REQUEST_KEY, Bundle())
         dismiss()
     }

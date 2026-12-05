@@ -1,9 +1,6 @@
 package com.harmoni.pos.order.ui.tablebill
 
-import android.Manifest
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -57,21 +54,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.OrderStatus
-import com.harmoni.pos.order.data.model.PaymentMethods
-import com.harmoni.pos.order.data.remote.TokenManager
+import com.harmoni.pos.order.ui.common.rememberPrintRequest
 import com.harmoni.pos.order.ui.designsystem.PosBrandMark
+import com.harmoni.pos.order.ui.designsystem.PosErrorBanner
 import com.harmoni.pos.order.ui.designsystem.PosSettingsFooter
 import com.harmoni.pos.order.ui.designsystem.PosSummaryRow
 import com.harmoni.pos.order.ui.designsystem.PosTopTab
 import com.harmoni.pos.order.ui.designsystem.PosUserAvatar
-import com.harmoni.pos.order.print.PrinterManager
 import com.harmoni.pos.order.ui.orderform.showCustomerPicker
 import com.harmoni.pos.order.ui.payment.PaymentViewModel
 import com.harmoni.pos.order.ui.payment.TablePaymentDialog
 import com.harmoni.pos.order.ui.settings.rememberSettingsLauncher
+import com.harmoni.pos.order.ui.session.SessionViewModel
 import com.harmoni.pos.order.ui.theme.ThemeController
 import com.harmoni.pos.order.util.CurrencyUtils
-import com.harmoni.pos.order.util.PrintUtils
 import com.harmoni.pos.order.util.TimeFormat
 import com.harmoni.pos.order.util.findFragmentActivity
 
@@ -82,6 +78,7 @@ fun TableBillRoute(
     onBillPaid: () -> Unit,
     viewModel: TableBillViewModel = hiltViewModel(),
     paymentViewModel: PaymentViewModel = hiltViewModel(),
+    sessionViewModel: SessionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val paymentState by paymentViewModel.state.collectAsStateWithLifecycle()
@@ -89,7 +86,7 @@ fun TableBillRoute(
     val openSettings = rememberSettingsLauncher(onLogout)
     val context = LocalContext.current
     val activity = remember(context) { context.findFragmentActivity() }
-    val username = remember { TokenManager.getUsername().orEmpty() }
+    val username = remember(sessionViewModel) { sessionViewModel.username }
     val lifecycleOwner = LocalLifecycleOwner.current
     val skipFirstResume = remember { mutableStateOf(true) }
     var paymentTarget by remember { mutableStateOf<PaymentTarget?>(null) }
@@ -117,51 +114,41 @@ fun TableBillRoute(
     }
 
     fun doPrint() {
-        val paymentName = state.orders.firstOrNull { it.isPaid() }?.getPaymentName()
-            ?: PaymentMethods.PAYMENT_UNPAID
-        val text = PrintUtils.buildTableReceiptText(
-            state.table?.name.orEmpty(),
-            state.orders,
-            state.bill.subtotal,
-            state.bill.serviceCharge,
-            state.bill.tax,
-            state.bill.total,
-            state.customer,
-            paymentName,
-        )
-        PrinterManager.print(text, object : PrinterManager.PrintCallback {
-            override fun onSuccess() {
+        viewModel.printTableReceipt { success, message ->
+            if (success) {
                 Toast.makeText(context, R.string.receipt_sent, Toast.LENGTH_SHORT).show()
-            }
-
-            override fun onError(message: String?) {
+            } else {
                 Toast.makeText(
                     context,
                     context.getString(R.string.print_failed, message.orEmpty()),
                     Toast.LENGTH_LONG,
                 ).show()
             }
-        })
-    }
-
-    val printPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted && pendingPrint) doPrint()
-        pendingPrint = false
-    }
-
-    fun requestPrint() {
-        val needsPermission = PrinterManager.TYPE_BLUETOOTH == PrinterManager.getType() &&
-            PrinterManager.isBluetoothPermissionRequired() &&
-            !PrinterManager.isBluetoothPermissionGranted()
-        if (needsPermission) {
-            pendingPrint = true
-            printPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
-        } else {
-            doPrint()
         }
     }
+
+    val requestPrint = rememberPrintRequest(
+        needsPermission = viewModel::needsPrintPermission,
+        onPrint = {
+            if (pendingPrint) doPrint()
+            pendingPrint = false
+        },
+        onPermissionRequesting = {
+            Toast.makeText(
+                context,
+                context.getString(R.string.bluetooth_permission_requesting),
+                Toast.LENGTH_SHORT,
+            ).show()
+        },
+        onPermissionDenied = {
+            pendingPrint = false
+            Toast.makeText(
+                context,
+                context.getString(R.string.bluetooth_permission_denied),
+                Toast.LENGTH_LONG,
+            ).show()
+        },
+    )
 
     fun openCustomerPicker() {
         showCustomerPicker(
@@ -181,12 +168,16 @@ fun TableBillRoute(
         onBack = onBack,
         onLogout = onLogout,
         onReload = viewModel::load,
+        onErrorDismiss = viewModel::clearError,
         onCustomerClick = { openCustomerPicker() },
         onPay = {
             paymentViewModel.selectMethod(PaymentViewModel.METHOD_CASH)
             paymentTarget = PaymentTarget(emptySet())
         },
-        onPrint = { requestPrint() },
+        onPrint = {
+            pendingPrint = true
+            requestPrint()
+        },
         onSplit = { showSplitDialog = true },
         onDiscount = {
             discountInput = ""
@@ -310,6 +301,7 @@ private fun TableBillScreen(
     onBack: () -> Unit,
     onLogout: () -> Unit,
     onReload: () -> Unit,
+    onErrorDismiss: () -> Unit,
     onCustomerClick: () -> Unit,
     onPay: () -> Unit,
     onPrint: () -> Unit,
@@ -370,6 +362,18 @@ private fun TableBillScreen(
                         modifier = Modifier.padding(start = 10.dp, end = 8.dp),
                         maxLines = 1,
                     )
+                    if (state.memberTableNumbers.isNotEmpty()) {
+                        Text(
+                            text = stringResource(
+                                R.string.table_bill_merged,
+                                state.memberTableNumbers.size + 1,
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 4.dp, end = 8.dp),
+                            maxLines = 1,
+                        )
+                    }
                 }
                 TextButton(onClick = onLogout) {
                     Text(stringResource(R.string.logout))
@@ -380,16 +384,7 @@ private fun TableBillScreen(
                 )
             }
 
-            state.error?.let { message ->
-                Surface(color = MaterialTheme.colorScheme.errorContainer) {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
-            }
+            PosErrorBanner(message = state.error, onDismiss = onErrorDismiss)
 
             Column(modifier = Modifier.fillMaxWidth().weight(1f).padding(24.dp)) {
                 Spacer(modifier = Modifier.height(16.dp))

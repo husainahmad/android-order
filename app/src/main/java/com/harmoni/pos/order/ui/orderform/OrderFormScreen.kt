@@ -1,9 +1,6 @@
 package com.harmoni.pos.order.ui.orderform
 
-import android.Manifest
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,12 +33,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.ViewList
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -58,7 +51,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -82,12 +74,13 @@ import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.CartItem
 import com.harmoni.pos.order.data.model.Category
 import com.harmoni.pos.order.data.model.Product
-import com.harmoni.pos.order.data.model.ProductPageResponse
 import com.harmoni.pos.order.data.model.Sku
-import com.harmoni.pos.order.data.repository.MenuRepository
-import com.harmoni.pos.order.print.PrinterManager
+import com.harmoni.pos.order.ui.common.filterProducts
+import com.harmoni.pos.order.ui.common.rememberPrintRequest
+import com.harmoni.pos.order.ui.common.rememberProductQuantities
 import com.harmoni.pos.order.ui.designsystem.PosSegmentedControl
 import com.harmoni.pos.order.ui.designsystem.SegmentOption
+import com.harmoni.pos.order.ui.menu.MenuViewModel
 import com.harmoni.pos.order.ui.payment.PaymentViewModel
 import com.harmoni.pos.order.ui.theme.LocalPosExtraColors
 import com.harmoni.pos.order.util.CurrencyUtils
@@ -99,7 +92,7 @@ import kotlinx.coroutines.launch
 fun OrderFormScreen(
     viewModel: OrderFormViewModel,
     paymentViewModel: PaymentViewModel,
-    menuState: MenuState,
+    menuViewModel: MenuViewModel,
     onProductClick: (Product) -> Unit,
     onCustomerClick: () -> Unit,
 ) {
@@ -108,6 +101,7 @@ fun OrderFormScreen(
     val activeTab by viewModel.activeTabFlow.collectAsStateWithLifecycle()
     val submitting by viewModel.submittingFlow.collectAsStateWithLifecycle()
     val formError by viewModel.errorFlow.collectAsStateWithLifecycle()
+    val menuState by menuViewModel.state.collectAsStateWithLifecycle()
 
     var query by rememberSaveable { mutableStateOf("") }
     var listMode by rememberSaveable { mutableStateOf(false) }
@@ -115,84 +109,60 @@ fun OrderFormScreen(
     var localError by remember { mutableStateOf<String?>(null) }
     var showConfirm by remember { mutableStateOf(false) }
     var showPreview by remember { mutableStateOf(false) }
-    var pendingPrint by remember { mutableStateOf<String?>(null) }
+    var pendingPrint by remember { mutableStateOf(false) }
 
-    LaunchedEffect(menuState) {
+    LaunchedEffect(menuViewModel) {
         viewModel.ensureActiveTab()
-        menuState.loadCategories()
+        menuViewModel.loadCategories()
     }
 
-    fun printKitchen(text: String) {
+    fun printKitchen() {
         Toast.makeText(context, context.getString(R.string.kitchen_print), Toast.LENGTH_SHORT)
             .show()
-        PrinterManager.print(
-            text,
-            object : PrinterManager.PrintCallback {
-                override fun onSuccess() {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.kitchen_print) + " sent",
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-
-                override fun onError(message: String?) {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.print_failed, message),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
-            },
-        )
+        viewModel.printKitchen { success, message ->
+            if (success) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.kitchen_print) + " sent",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.print_failed, message.orEmpty()),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
     }
 
-    val printPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        val text = pendingPrint
-        pendingPrint = null
-        if (granted && text != null) {
-            printKitchen(text)
-        } else if (!granted) {
+    val requestPrint = rememberPrintRequest(
+        needsPermission = viewModel::needsKitchenPrintPermission,
+        onPrint = {
+            if (pendingPrint) printKitchen()
+            pendingPrint = false
+        },
+        onPermissionRequesting = {
+            Toast.makeText(
+                context,
+                context.getString(R.string.bluetooth_permission_requesting),
+                Toast.LENGTH_SHORT,
+            ).show()
+        },
+        onPermissionDenied = {
+            pendingPrint = false
             Toast.makeText(
                 context,
                 context.getString(R.string.bluetooth_permission_denied),
                 Toast.LENGTH_LONG,
             ).show()
-        }
-    }
-
-    fun buildKitchenText(): String {
-        val builder = StringBuilder()
-        builder.append("KOPI HARMONI - KP\n")
-        builder.append("----------------------------\n")
-        builder.append("Cust : ").append(activeTab?.customer.orEmpty()).append("\n\n")
-        cart.groupBy { it.productId }.values.forEach { group ->
-            builder.append(group.first().productName).append("\n")
-            group.forEach { item ->
-                builder.append("  ").append(item.skuName).append(" x ")
-                    .append(item.quantity).append("\n")
-                if (item.customizationSummary.isNotEmpty()) {
-                    builder.append("    - ").append(item.customizationSummary).append("\n")
-                }
-            }
-        }
-        builder.append("----------------------------\n")
-        return builder.toString()
-    }
+        },
+    )
 
     val filtered = remember(menuState.products, query) {
-        val needle = query.trim()
-        if (needle.isEmpty()) {
-            menuState.products
-        } else {
-            menuState.products.filter { it.name.contains(needle, ignoreCase = true) }
-        }
+        filterProducts(menuState.products, query)
     }
-    val quantities = remember(cart) {
-        cart.groupBy { it.productId }.mapValues { (_, items) -> items.sumOf { it.quantity } }
-    }
+    val quantities = rememberProductQuantities(cart)
     val imagesByProduct = remember(menuState.products) {
         menuState.products.mapNotNull { product ->
             product.productImage?.url
@@ -209,7 +179,7 @@ fun OrderFormScreen(
                 if (menuState.hasMore && !menuState.loadingMore &&
                     lastIndex >= filtered.size - Pagination.PREFETCH_DISTANCE
                 ) {
-                    menuState.loadNextPage()
+                    menuViewModel.loadNextPage()
                 }
             }
     }
@@ -220,15 +190,15 @@ fun OrderFormScreen(
                 if (menuState.hasMore && !menuState.loadingMore &&
                     lastIndex >= filtered.size - Pagination.PREFETCH_DISTANCE
                 ) {
-                    menuState.loadNextPage()
+                    menuViewModel.loadNextPage()
                 }
             }
     }
 
     val orderType = activeTab?.orderType ?: 1
-    val subtotal = cart.sumOf { it.lineTotal }
-    val discount = activeTab?.discount?.toDoubleOrNull() ?: 0.0
-    val total = (subtotal - discount).coerceAtLeast(0.0)
+    val subtotal = activeTab?.subtotal ?: 0.0
+    val discount = activeTab?.discountValue ?: 0.0
+    val total = activeTab?.total ?: 0.0
 
     BoxWithConstraints(
         modifier = Modifier
@@ -241,7 +211,7 @@ fun OrderFormScreen(
                 categories = menuState.categories,
                 selectedId = menuState.selectedCategoryId,
                 loading = menuState.loadingCategories,
-                onSelect = menuState::selectCategory,
+                onSelect = menuViewModel::selectCategory,
                 modifier = Modifier
                     .weight(if (wide) 0.16f else 0.22f)
                     .fillMaxHeight(),
@@ -280,16 +250,11 @@ fun OrderFormScreen(
                 onCustomerClick = onCustomerClick,
                 onPreviewClick = { showPreview = true },
                 onPrintClick = {
-                    val text = buildKitchenText()
                     if (cart.isEmpty()) {
                         localError = context.getString(R.string.cart_empty)
-                    } else if (PrinterManager.TYPE_BLUETOOTH == PrinterManager.getType() &&
-                        !PrinterManager.isBluetoothPermissionGranted()
-                    ) {
-                        pendingPrint = text
-                        printPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
                     } else {
-                        printKitchen(text)
+                        pendingPrint = true
+                        requestPrint()
                     }
                 },
                 onConfirmClick = {
@@ -1420,89 +1385,4 @@ private fun defaultSku(product: Product): Sku? {
     val skus = product.skus.orEmpty()
     return skus.firstOrNull { it.name.contains("regular", ignoreCase = true) }
         ?: skus.firstOrNull()
-}
-
-class MenuState(private val repository: MenuRepository) {
-    var categories by mutableStateOf<List<Category>>(emptyList())
-    var products by mutableStateOf<List<Product>>(emptyList())
-    var selectedCategoryId by mutableStateOf(-1)
-    var selectedCategoryName by mutableStateOf("")
-    var loadingCategories by mutableStateOf(false)
-    var loadingProducts by mutableStateOf(false)
-    var loadingMore by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
-    var hasMore by mutableStateOf(true)
-
-    init {
-        // Render any categories already resolved by another tab immediately.
-        MenuRepository.getCachedCategories()?.let { categories = it }
-    }
-
-    private var nextCursor: Int? = null
-
-    fun loadCategories() {
-        loadingCategories = true
-        error = null
-        repository.getCategories(object : MenuRepository.RepositoryCallback<List<Category>> {
-            override fun onSuccess(data: List<Category>) {
-                categories = data
-                loadingCategories = false
-                if (selectedCategoryId < 0 && data.isNotEmpty()) {
-                    selectCategory(data.first())
-                }
-            }
-
-            override fun onError(message: String?) {
-                loadingCategories = false
-                error = message
-            }
-        })
-    }
-
-    fun selectCategory(category: Category) {
-        selectedCategoryId = category.id
-        selectedCategoryName = category.name
-        loadProducts(reset = true)
-    }
-
-    fun loadNextPage() {
-        if (!hasMore || loadingMore || loadingProducts) return
-        loadProducts(reset = false)
-    }
-
-    private fun loadProducts(reset: Boolean) {
-        val categoryId = selectedCategoryId
-        if (categoryId < 0) return
-        if (reset) {
-            products = emptyList()
-            nextCursor = null
-            hasMore = true
-            loadingProducts = true
-        } else {
-            loadingMore = true
-        }
-        error = null
-        repository.getProductsPage(
-            categoryId,
-            if (reset) null else nextCursor,
-            Pagination.PAGE_SIZE,
-            object : MenuRepository.RepositoryCallback<ProductPageResponse> {
-                override fun onSuccess(page: ProductPageResponse) {
-                    if (categoryId != selectedCategoryId) return
-                    products = if (reset) page.products else products + page.products
-                    nextCursor = page.nextCursor
-                    hasMore = page.hasMore()
-                    loadingProducts = false
-                    loadingMore = false
-                }
-
-                override fun onError(message: String?) {
-                    if (categoryId != selectedCategoryId) return
-                    loadingProducts = false
-                    loadingMore = false
-                    error = message
-                }
-            },
-        )
-    }
 }

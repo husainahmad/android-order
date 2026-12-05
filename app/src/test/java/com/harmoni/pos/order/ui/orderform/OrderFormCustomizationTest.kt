@@ -17,7 +17,7 @@ class OrderFormCustomizationTest {
 
     @Test
     fun sameSkuWithDifferentCustomizationsAreSeparateLines() {
-        val vm = OrderFormViewModel()
+        val vm = newOrderFormViewModel()
         vm.ensureActiveTab()
         val product = product(1, "Kopi", 1)
         val sku = sku(11, "Regular", 17000.0)
@@ -43,7 +43,7 @@ class OrderFormCustomizationTest {
 
     @Test
     fun selectedCustomerLinksOnlyWhileNameStillMatches() {
-        val vm = OrderFormViewModel()
+        val vm = newOrderFormViewModel()
         vm.ensureActiveTab()
 
         vm.selectCustomer(customer(5, "Budi", "0812"))
@@ -57,7 +57,7 @@ class OrderFormCustomizationTest {
 
     @Test
     fun clearCustomerReturnsToWalkIn() {
-        val vm = OrderFormViewModel()
+        val vm = newOrderFormViewModel()
         vm.ensureActiveTab()
         vm.selectCustomer(customer(5, "Budi", "0812"))
 
@@ -69,7 +69,7 @@ class OrderFormCustomizationTest {
 
     @Test
     fun editingTheCartRotatesTheIdempotencyKey() {
-        val vm = OrderFormViewModel()
+        val vm = newOrderFormViewModel()
         vm.ensureActiveTab()
         val before = vm.getActiveTab()!!.idempotencyKey
 

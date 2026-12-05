@@ -1,9 +1,6 @@
 package com.harmoni.pos.order.ui.payment
 
-import android.Manifest
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,10 +52,10 @@ import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.OrderDetail
 import com.harmoni.pos.order.data.model.PaymentMethods
-import com.harmoni.pos.order.print.PrinterManager
+import com.harmoni.pos.order.ui.common.rememberPrintRequest
 import com.harmoni.pos.order.ui.designsystem.PosSummaryRow
 import com.harmoni.pos.order.util.CurrencyUtils
-import com.harmoni.pos.order.util.PrintUtils
+import kotlinx.coroutines.delay
 
 @Composable
 fun PaymentDialog(
@@ -74,50 +71,39 @@ fun PaymentDialog(
     LaunchedEffect(order.id) { viewModel.refreshPrinterStatus() }
 
     fun doPrint(paid: Order) {
-        PrinterManager.print(
-            PrintUtils.buildReceiptText(paid),
-            object : PrinterManager.PrintCallback {
-                override fun onSuccess() {
-                    Toast.makeText(context, R.string.receipt_sent, Toast.LENGTH_SHORT).show()
-                }
-
-                override fun onError(message: String?) {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.print_failed, message),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
-            },
-        )
-    }
-
-    val printPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        val paid = pendingPaid
-        pendingPaid = null
-        if (granted && paid != null) {
-            doPrint(paid)
-        }
-        if (paid != null) {
-            onPaid(paid)
+        viewModel.printReceipt(paid) { success, message ->
+            if (success) {
+                Toast.makeText(context, R.string.receipt_sent, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.print_failed, message.orEmpty()),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
         }
     }
+
+    val requestPrint = rememberPrintRequest(
+        needsPermission = viewModel::needsPrintPermission,
+        onPrint = {
+            pendingPaid?.let { paid ->
+                doPrint(paid)
+                onPaid(paid)
+            }
+            pendingPaid = null
+        },
+        onPermissionDenied = {
+            pendingPaid?.let(onPaid)
+            pendingPaid = null
+        },
+    )
 
     LaunchedEffect(state.paidOrder) {
         val paid = state.paidOrder ?: return@LaunchedEffect
         viewModel.consumePaidOrder()
-        val bluetooth = PrinterManager.TYPE_BLUETOOTH == PrinterManager.getType()
-        val needsPermission = bluetooth && PrinterManager.isBluetoothPermissionRequired() &&
-            !PrinterManager.isBluetoothPermissionGranted()
-        if (needsPermission) {
-            pendingPaid = paid
-            printPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
-        } else {
-            doPrint(paid)
-            onPaid(paid)
-        }
+        pendingPaid = paid
+        requestPrint()
     }
 
     PaymentDialogShell(
@@ -154,19 +140,6 @@ fun PaymentDialog(
                     .fillMaxHeight(),
             )
         }
-    }
-
-    state.error?.let { message ->
-        AlertDialog(
-            onDismissRequest = viewModel::clearError,
-            title = { Text(stringResource(R.string.pay)) },
-            text = { Text(message) },
-            confirmButton = {
-                TextButton(onClick = viewModel::clearError) {
-                    Text(stringResource(R.string.close))
-                }
-            },
-        )
     }
 }
 

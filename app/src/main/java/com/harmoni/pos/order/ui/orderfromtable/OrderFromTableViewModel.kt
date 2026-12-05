@@ -3,22 +3,21 @@ package com.harmoni.pos.order.ui.orderfromtable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.harmoni.pos.order.data.model.ApiResponse
 import com.harmoni.pos.order.data.model.CartItem
 import com.harmoni.pos.order.data.model.DiningTable
 import com.harmoni.pos.order.data.model.Order
-import com.harmoni.pos.order.data.model.OrderDetailRequest
-import com.harmoni.pos.order.data.model.OrderDetailSkuRequest
-import com.harmoni.pos.order.data.model.OrderItemsRequest
-import com.harmoni.pos.order.data.model.OrderRequest
 import com.harmoni.pos.order.data.model.Product
-import com.harmoni.pos.order.data.model.TableIdentity
-import com.harmoni.pos.order.data.model.ProductCustomization
 import com.harmoni.pos.order.data.model.SelectedCustomization
 import com.harmoni.pos.order.data.model.Sku
-import com.harmoni.pos.order.data.remote.MenuService
-import com.harmoni.pos.order.data.repository.OrderRepository
-import com.harmoni.pos.order.data.repository.TableRepository
+import com.harmoni.pos.order.data.model.TableIdentity
+import com.harmoni.pos.order.data.repository.toUserMessage
+import com.harmoni.pos.order.ui.common.ProductCustomizationCallback
+import com.harmoni.pos.order.ui.common.loadProductCustomizations
+import com.harmoni.pos.order.domain.cart.CartLines
+import com.harmoni.pos.order.domain.repository.OrderRepository
+import com.harmoni.pos.order.domain.repository.TableRepository
+import com.harmoni.pos.order.domain.usecase.SendTableOrderUseCase
+import com.harmoni.pos.order.domain.usecase.LoadProductCustomizationsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
@@ -27,9 +26,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import retrofit2.Call
-import retrofit2.Callback
-import retrofit2.Response
 
 data class OrderFromTableUiState(
     val table: DiningTable? = null,
@@ -49,21 +45,19 @@ class OrderFromTableViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val tableRepository: TableRepository,
     private val orderRepository: OrderRepository,
-    private val menuService: MenuService,
+    private val sendTableOrder: SendTableOrderUseCase,
+    private val loadProductCustomizations: LoadProductCustomizationsUseCase,
 ) : ViewModel() {
 
-    interface CustomizationCallback {
-        @JvmSuppressWildcards
-        fun onSuccess(data: List<ProductCustomization>)
-        fun onError(message: String?)
-    }
-
-    private val _state = MutableStateFlow(OrderFromTableUiState())
+    private val _state = MutableStateFlow(
+        OrderFromTableUiState(
+            customer = savedStateHandle.get<String>(TableIdentity.CUSTOMER_ARG).orEmpty(),
+        ),
+    )
     val state: StateFlow<OrderFromTableUiState> = _state.asStateFlow()
 
     private val tableId: Int = savedStateHandle.get<Int>(TableIdentity.ARG) ?: TableIdentity.INVALID_ID
     private val cart = ArrayList<CartItem>()
-    private val customizationsByProductId = HashMap<Int, List<ProductCustomization>>()
     private var idempotencyKey = UUID.randomUUID().toString()
 
     init {
@@ -81,7 +75,12 @@ class OrderFromTableViewModel @Inject constructor(
             val table = tableResult.getOrNull()
             if (table == null) {
                 _state.update {
-                    it.copy(error = tableResult.exceptionOrNull()?.message ?: "Failed to load table")
+                    it.copy(
+                        error = tableResult.exceptionOrNull().toUserMessage(
+                            "Failed to load table",
+                            silentAuth = false,
+                        ) ?: "Failed to load table",
+                    )
                 }
                 return@launch
             }
@@ -104,7 +103,10 @@ class OrderFromTableViewModel @Inject constructor(
                 },
                 onFailure = { throwable ->
                     val activeOrderId = table.activeOrderId
-                    val detail = throwable.message?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""
+                    val detail = throwable.toUserMessage(
+                        "Could not load table orders",
+                        silentAuth = false,
+                    ) ?: "Could not load table orders"
                     _state.update {
                         it.copy(
                             table = table,
@@ -113,9 +115,9 @@ class OrderFromTableViewModel @Inject constructor(
                             previousOrders = emptyList(),
                             runningTotal = 0.0,
                             error = if (activeOrderId == null) {
-                                "Could not load table orders$detail; cannot tell whether this is a new order"
+                                "$detail; cannot tell whether this is a new order"
                             } else {
-                                "Could not load table orders$detail; using the active order from the table"
+                                "$detail; using the active order from the table"
                             },
                         )
                     }
@@ -124,34 +126,8 @@ class OrderFromTableViewModel @Inject constructor(
         }
     }
 
-    fun loadCustomizations(productId: Int, callback: CustomizationCallback) {
-        val cached = customizationsByProductId[productId]
-        if (cached != null) {
-            callback.onSuccess(cached)
-            return
-        }
-        menuService.productCustomizations(productId)
-            .enqueue(object : Callback<ApiResponse<List<ProductCustomization>>> {
-                override fun onResponse(
-                    call: Call<ApiResponse<List<ProductCustomization>>>,
-                    response: Response<ApiResponse<List<ProductCustomization>>>,
-                ) {
-                    val data = response.body()?.data
-                    if (response.isSuccessful && data != null) {
-                        customizationsByProductId[productId] = data
-                        callback.onSuccess(data)
-                    } else {
-                        callback.onError("HTTP ${response.code()}")
-                    }
-                }
-
-                override fun onFailure(
-                    call: Call<ApiResponse<List<ProductCustomization>>>,
-                    t: Throwable,
-                ) {
-                    callback.onError(t.message)
-                }
-            })
+    fun loadCustomizations(productId: Int, callback: ProductCustomizationCallback) {
+        viewModelScope.loadProductCustomizations(loadProductCustomizations, productId, callback)
     }
 
     fun addToCart(product: Product, sku: Sku) {
@@ -165,47 +141,22 @@ class OrderFromTableViewModel @Inject constructor(
         quantity: Int,
         remark: String?,
     ) {
-        val qty = maxOf(1, quantity)
-        val note = remark?.trim()?.ifEmpty { null }
-        val optionIds = ArrayList<Int>()
-        customizations.forEach { optionIds.addAll(it.repeatedOptionIds) }
-        val key = CartItem.lineKey(product.id, sku.id, optionIds, note)
-        val existing = cart.firstOrNull { key == it.lineKey }
-        if (existing != null) {
-            existing.addQuantity(qty)
-        } else {
-            cart.add(
-                CartItem(
-                    product.id,
-                    product.name,
-                    product.categoryId,
-                    sku.id,
-                    sku.name,
-                    sku.price,
-                    qty,
-                    customizations,
-                    note,
-                ),
-            )
-        }
+        CartLines.add(cart, product, sku, customizations, quantity, remark)
         invalidatePendingOrder()
     }
 
     fun increment(lineKey: String) {
-        val item = cart.firstOrNull { lineKey == it.lineKey } ?: return
-        item.addQuantity(1)
+        CartLines.increment(cart, lineKey)
         invalidatePendingOrder()
     }
 
     fun decrement(lineKey: String) {
-        val item = cart.firstOrNull { lineKey == it.lineKey } ?: return
-        item.addQuantity(-1)
-        if (item.quantity <= 0) cart.remove(item)
+        CartLines.decrement(cart, lineKey)
         invalidatePendingOrder()
     }
 
     fun removeLine(lineKey: String) {
-        cart.removeAll { lineKey == it.lineKey }
+        CartLines.remove(cart, lineKey)
         invalidatePendingOrder()
     }
 
@@ -216,6 +167,10 @@ class OrderFromTableViewModel @Inject constructor(
 
     fun setCustomer(value: String) {
         _state.update { it.copy(customer = value) }
+    }
+
+    fun clearError() {
+        _state.update { it.copy(error = null) }
     }
 
     fun sendToKitchen() {
@@ -235,45 +190,37 @@ class OrderFromTableViewModel @Inject constructor(
         }
 
         _state.update { it.copy(submitting = true, error = null) }
-        val details = buildDetails()
+        val table = snapshot.table ?: return
         val activeOrderId = snapshot.activeOrderId
         viewModelScope.launch {
-            val result = if (activeOrderId == null) {
-                orderRepository.createOrder(
-                    OrderRequest(
-                        tableId,
-                        tableId.toString(),
-                        OrderRequest.SERVICE_TYPE_DINE_IN,
-                        snapshot.customer,
-                        OrderRequest.NO_CUSTOMER_ID,
-                        "",
-                        "",
-                        details,
-                        OrderRequest.NO_DISCOUNT,
-                    ),
-                    idempotencyKey,
-                )
-            } else {
-                orderRepository.appendOrderItems(OrderItemsRequest(activeOrderId, details))
-            }
+            val result = sendTableOrder(
+                table = table,
+                customer = snapshot.customer,
+                items = cart.toList(),
+                activeOrderId = activeOrderId,
+                idempotencyKey = idempotencyKey,
+            )
 
             result.fold(
-                onSuccess = { order ->
+                onSuccess = { submission ->
                     cart.clear()
                     idempotencyKey = UUID.randomUUID().toString()
                     val runningTotal = orderRepository.loadRunningTotal(tableId.toString())
                         .getOrNull()
                     _state.update { state ->
-                        val orders = state.previousOrders.filter { item -> item.id != order.id } + order
+                        val orders = state.previousOrders
+                            .filter { item -> item.id != submission.order.id } + submission.order
                         state.copy(
-                            activeOrderId = order.id.takeIf { id -> id > 0 } ?: activeOrderId,
+                            activeOrderId = submission.order.id.takeIf { id -> id > 0 }
+                                ?: activeOrderId,
                             activeOrderResolved = true,
                             previousOrders = orders,
                             runningTotal = runningTotal ?: state.runningTotal,
                             cart = emptyList(),
                             submitting = false,
                             error = null,
-                            lastSentOrder = order,
+                            lastSentOrder = submission.order,
+                            table = submission.updatedTable ?: state.table,
                         )
                     }
                 },
@@ -281,43 +228,15 @@ class OrderFromTableViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             submitting = false,
-                            error = throwable.message?.takeIf { message -> message.isNotBlank() }
-                                ?: "Failed to send order",
+                            error = throwable.toUserMessage(
+                                "Failed to send order",
+                                silentAuth = false,
+                            ) ?: "Failed to send order",
                         )
                     }
                 },
             )
         }
-    }
-
-    private fun buildDetails(): List<OrderDetailRequest> {
-        val grouped = LinkedHashMap<String, MutableList<CartItem>>()
-        for (item in cart) {
-            val key = "${item.productId}|${item.remark}"
-            grouped.getOrPut(key) { ArrayList() }.add(item)
-        }
-        val details = ArrayList<OrderDetailRequest>()
-        for (group in grouped.values) {
-            val skus = group.map {
-                OrderDetailSkuRequest(
-                    it.skuId,
-                    it.skuName,
-                    it.quantity,
-                    it.customizationRequests,
-                )
-            }
-            val first = group.first()
-            details.add(
-                OrderDetailRequest(
-                    first.productId,
-                    first.productName,
-                    first.categoryId,
-                    skus,
-                    first.remark,
-                ),
-            )
-        }
-        return details
     }
 
     private fun invalidatePendingOrder() {

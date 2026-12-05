@@ -25,16 +25,23 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.viewModels
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.harmoni.pos.order.R
+import com.harmoni.pos.order.core.printer.ReceiptFormatter
+import com.harmoni.pos.order.core.printer.ReceiptPrinter
 import com.harmoni.pos.order.data.model.Order
-import com.harmoni.pos.order.print.PrinterManager
 import com.harmoni.pos.order.ui.payment.PaymentDialog
 import com.harmoni.pos.order.ui.payment.PaymentViewModel
 import com.harmoni.pos.order.ui.theme.KopiHarmoniTheme
-import com.harmoni.pos.order.util.PrintUtils
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class OrderDetailDialog : DialogFragment() {
+
+    @Inject
+    lateinit var printer: ReceiptPrinter
+
+    @Inject
+    lateinit var formatter: ReceiptFormatter
 
     private val viewModel: OrderDetailViewModel by viewModels()
     private val paymentViewModel: PaymentViewModel by viewModels()
@@ -79,6 +86,8 @@ class OrderDetailDialog : DialogFragment() {
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         val currentOrder = order
         if (currentOrder != null) {
+            val receiptPreview = formatter.orderReceipt(currentOrder)
+            val kitchenPreview = formatter.orderKitchen(currentOrder)
             setContent {
                 var showPayment by remember { mutableStateOf(false) }
                 KopiHarmoniTheme {
@@ -91,9 +100,11 @@ class OrderDetailDialog : DialogFragment() {
                             onPrintReceipt = {
                                 printText(
                                     getString(R.string.print),
-                                    PrintUtils.buildReceiptText(currentOrder),
+                                    formatter.orderReceipt(currentOrder),
                                 )
                             },
+                            receiptPreview = receiptPreview,
+                            kitchenPreview = kitchenPreview,
                             onPrintKitchen = { printKitchen(currentOrder) },
                             onPay = { showPayment = true },
                         )
@@ -131,7 +142,7 @@ class OrderDetailDialog : DialogFragment() {
     }
 
     private fun printKitchen(order: Order) {
-        val texts = PrintUtils.buildKitchenTexts(order)
+        val texts = formatter.orderKitchenTickets(order)
         if (texts.isEmpty()) {
             Toast.makeText(
                 requireContext(),
@@ -157,19 +168,17 @@ class OrderDetailDialog : DialogFragment() {
             ).show()
             return
         }
-        PrinterManager.print(texts[index], object : PrinterManager.PrintCallback {
-            override fun onSuccess() {
-                doPrintKitchen(texts, index + 1)
-            }
-
-            override fun onError(message: String) {
+        printer.print(
+            text = texts[index],
+            onSuccess = { doPrintKitchen(texts, index + 1) },
+            onError = { message ->
                 Toast.makeText(
                     requireContext(),
-                    getString(R.string.print_failed, message),
+                    getString(R.string.print_failed, message.orEmpty()),
                     Toast.LENGTH_LONG,
                 ).show()
-            }
-        })
+            },
+        )
     }
 
     private fun printText(label: String, text: String) {
@@ -184,28 +193,27 @@ class OrderDetailDialog : DialogFragment() {
 
     private fun doPrint(label: String, text: String) {
         Toast.makeText(requireContext(), "$label...", Toast.LENGTH_SHORT).show()
-        PrinterManager.print(text, object : PrinterManager.PrintCallback {
-            override fun onSuccess() {
+        printer.print(
+            text = text,
+            onSuccess = {
                 Toast.makeText(
                     requireContext(),
                     "$label sent",
                     Toast.LENGTH_SHORT,
                 ).show()
-            }
-
-            override fun onError(message: String) {
+            },
+            onError = { message ->
                 Toast.makeText(
                     requireContext(),
-                    "$label failed: $message",
+                    "$label failed: ${message.orEmpty()}",
                     Toast.LENGTH_LONG,
                 ).show()
-            }
-        })
+            },
+        )
     }
 
     private fun isBluetoothWithoutPermission(): Boolean =
-        PrinterManager.TYPE_BLUETOOTH == PrinterManager.getType() &&
-            !PrinterManager.isBluetoothPermissionGranted()
+        printer.needsBluetoothPermission()
 
     private fun requestPrintPermission() {
         bluetoothPrintPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)

@@ -3,10 +3,11 @@ package com.harmoni.pos.order.ui.settings
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import com.harmoni.pos.order.R
+import com.harmoni.pos.order.core.printer.ReceiptPrinter
+import com.harmoni.pos.order.core.storage.ConfigStore
+import com.harmoni.pos.order.core.storage.DeviceStore
+import com.harmoni.pos.order.core.storage.TokenStore
 import com.harmoni.pos.order.data.remote.ApiClient
-import com.harmoni.pos.order.data.remote.ConfigManager
-import com.harmoni.pos.order.data.remote.DeviceAddressManager
-import com.harmoni.pos.order.data.remote.TokenManager
 import com.harmoni.pos.order.print.PrinterManager
 import com.harmoni.pos.order.util.LanguageManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,7 +24,8 @@ data class SettingsUiState(
     val brand: String = "",
     val deviceAddress: String = "",
     val serverHost: String = "",
-    val serverPort: String = ConfigManager.DEFAULT_PORT.toString(),
+    val serverPort: String = "",
+    val serverDefaultPort: String = "",
     val printerType: String = PrinterManager.TYPE_NETWORK,
     val printerAddress: String = "",
     val printerPort: String = PrinterManager.DEFAULT_NETWORK_PORT.toString(),
@@ -36,6 +38,10 @@ data class SettingsUiState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val tokenStore: TokenStore,
+    private val deviceStore: DeviceStore,
+    private val configStore: ConfigStore,
+    private val receiptPrinter: ReceiptPrinter,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsUiState())
@@ -48,12 +54,13 @@ class SettingsViewModel @Inject constructor(
     fun refresh() {
         _state.update {
             it.copy(
-                username = TokenManager.getUsername().orEmpty(),
-                store = TokenManager.getStoreName().orEmpty(),
-                brand = TokenManager.getBrandName().orEmpty(),
-                deviceAddress = DeviceAddressManager.get(),
-                serverHost = ConfigManager.getHost(),
-                serverPort = ConfigManager.getPort().toString(),
+                username = tokenStore.username(),
+                store = tokenStore.storeName(),
+                brand = tokenStore.brandName(),
+                deviceAddress = deviceStore.address(),
+                serverHost = configStore.host(),
+                serverPort = configStore.port().toString(),
+                serverDefaultPort = configStore.defaultPort.toString(),
                 printerType = PrinterManager.getType(),
                 printerAddress = PrinterManager.getAddress().orEmpty(),
                 printerPort = PrinterManager.getPort().toString(),
@@ -64,12 +71,12 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun refreshDeviceAddress() {
-        _state.update { it.copy(deviceAddress = DeviceAddressManager.get()) }
+        _state.update { it.copy(deviceAddress = deviceStore.address()) }
     }
 
     fun saveServer(host: String, portText: String) {
-        val port = portText.toIntOrNull() ?: ConfigManager.DEFAULT_PORT
-        ConfigManager.save(host.trim(), port)
+        val port = portText.toIntOrNull() ?: configStore.defaultPort
+        configStore.save(host.trim(), port)
         ApiClient.reset()
         _state.update {
             it.copy(
@@ -77,7 +84,7 @@ class SettingsViewModel @Inject constructor(
                 serverPort = port.toString(),
                 serverStatus = context.getString(
                     R.string.server_saved,
-                    ConfigManager.getBaseOrder(),
+                    configStore.baseUrl(),
                 ),
             )
         }
@@ -108,6 +115,14 @@ class SettingsViewModel @Inject constructor(
 
     fun setPrinterStatus(message: String) {
         _state.update { it.copy(printerStatus = message) }
+    }
+
+    fun printTestPage(text: String, onResult: (Boolean, String?) -> Unit) {
+        receiptPrinter.print(
+            text = text,
+            onSuccess = { onResult(true, null) },
+            onError = { message -> onResult(false, message) },
+        )
     }
 
     fun refreshPermissionStatus() {

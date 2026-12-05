@@ -7,10 +7,13 @@ import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.PaymentMethods
 import com.harmoni.pos.order.data.model.PaymentRequest
-import com.harmoni.pos.order.data.remote.OrderService
-import com.harmoni.pos.order.data.repository.ApiException
-import com.harmoni.pos.order.data.repository.awaitResult
-import com.harmoni.pos.order.print.PrinterManager
+import com.harmoni.pos.order.data.repository.ApiErrorMapper
+import com.harmoni.pos.order.domain.error.AppError
+import com.harmoni.pos.order.domain.repository.OrderRepository
+import com.harmoni.pos.order.ui.error.AppErrorDialogState
+import com.harmoni.pos.order.ui.error.AppErrorHandler
+import com.harmoni.pos.order.core.printer.ReceiptFormatter
+import com.harmoni.pos.order.core.printer.ReceiptPrinter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -32,18 +35,27 @@ data class PaymentUiState(
 @HiltViewModel
 class PaymentViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val orderService: OrderService,
+    private val orderRepository: OrderRepository,
+    private val printer: ReceiptPrinter,
+    private val formatter: ReceiptFormatter,
+    private val appErrorHandler: AppErrorHandler,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PaymentUiState())
     val state: StateFlow<PaymentUiState> = _state.asStateFlow()
 
     fun refreshPrinterStatus() {
-        var ready = PrinterManager.getAddress().orEmpty().isNotBlank()
-        if (PrinterManager.TYPE_BLUETOOTH == PrinterManager.getType()) {
-            ready = ready && PrinterManager.isBluetoothPermissionGranted()
-        }
-        _state.update { it.copy(printerReady = ready) }
+        _state.update { it.copy(printerReady = printer.isReady()) }
+    }
+
+    fun needsPrintPermission(): Boolean = printer.needsBluetoothPermission()
+
+    fun printReceipt(order: Order, onResult: (Boolean, String?) -> Unit) {
+        printer.print(
+            text = formatter.orderReceipt(order),
+            onSuccess = { onResult(true, null) },
+            onError = { message -> onResult(false, message) },
+        )
     }
 
     fun selectMethod(method: Int) {
@@ -89,22 +101,34 @@ class PaymentViewModel @Inject constructor(
         _state.update { it.copy(working = true, error = null) }
         viewModelScope.launch {
             val request = PaymentRequest(order.id, current.selectedMethod)
-            orderService.payOrder(request).awaitResult().fold(
+            orderRepository.payOrder(request).fold(
                 onSuccess = { response ->
-                    _state.update { it.copy(working = false, paidOrder = response.data) }
+                    _state.update { it.copy(working = false, paidOrder = response) }
                 },
                 onFailure = { throwable ->
-                    val message = when (throwable) {
-                        is ApiException -> context.getString(
-                            R.string.payment_failed_http,
-                            throwable.code,
+                    val mapped = ApiErrorMapper.map(throwable)
+                    val uncertain = mapped is AppError.NetworkError ||
+                        mapped is AppError.ServiceUnavailableError
+                    val error = if (uncertain) {
+                        AppError.UnknownError(
+                            errorCode = mapped.errorCode,
+                            userMessage = context.getString(R.string.payment_uncertain),
+                            technicalMessage = mapped.technicalMessage,
+                            httpStatus = mapped.httpStatus,
+                            correlationId = mapped.correlationId,
+                            retryable = false,
                         )
-                        else -> context.getString(
-                            R.string.network_error_message,
-                            throwable.message.orEmpty(),
-                        )
+                    } else {
+                        mapped
                     }
-                    _state.update { it.copy(working = false, error = message) }
+                    _state.update { it.copy(working = false, error = null) }
+                    appErrorHandler.showDialog(
+                        AppErrorDialogState(
+                            error = error,
+                            title = context.getString(R.string.payment_failed_action),
+                            primaryLabel = context.getString(R.string.close),
+                        ),
+                    )
                 },
             )
         }

@@ -56,7 +56,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harmoni.pos.order.LocalizedActivity
 import com.harmoni.pos.order.R
-import com.harmoni.pos.order.data.remote.ConfigManager
 import com.harmoni.pos.order.print.PrinterManager
 import com.harmoni.pos.order.ui.common.DeviceAddressDialogFragment
 import com.harmoni.pos.order.util.LanguageManager
@@ -118,15 +117,13 @@ fun SettingsDialog(
             "----------------------------\n" +
             "Terima kasih\n"
         viewModel.setPrinterStatus(context.getString(R.string.printing))
-        PrinterManager.print(text, object : PrinterManager.PrintCallback {
-            override fun onSuccess() {
+        viewModel.printTestPage(text) { success, message ->
+            if (success) {
                 viewModel.setPrinterStatus(context.getString(R.string.print_sent))
+            } else {
+                viewModel.setPrinterStatus(context.getString(R.string.print_failed, message.orEmpty()))
             }
-
-            override fun onError(message: String?) {
-                viewModel.setPrinterStatus(context.getString(R.string.print_failed, message))
-            }
-        })
+        }
     }
 
     val bluetoothLauncher = rememberLauncherForActivityResult(
@@ -270,7 +267,7 @@ fun SettingsDialog(
                         OutlinedTextField(
                             value = port,
                             onValueChange = { port = it.filter(Char::isDigit) },
-                            label = { Text(stringResource(R.string.server_port, ConfigManager.DEFAULT_PORT)) },
+                            label = { Text(stringResource(R.string.server_port, state.serverDefaultPort)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier

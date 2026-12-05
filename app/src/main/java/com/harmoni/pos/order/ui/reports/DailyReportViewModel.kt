@@ -3,9 +3,8 @@ package com.harmoni.pos.order.ui.reports
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.harmoni.pos.order.data.model.OrderVolume
-import com.harmoni.pos.order.data.remote.OrderService
-import com.harmoni.pos.order.data.repository.ApiException
-import com.harmoni.pos.order.data.repository.awaitResult
+import com.harmoni.pos.order.data.repository.toUserMessage
+import com.harmoni.pos.order.domain.repository.OrderRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +22,7 @@ data class DailyReportUiState(
 
 @HiltViewModel
 class DailyReportViewModel @Inject constructor(
-    private val orderService: OrderService,
+    private val orderRepository: OrderRepository,
 ) : ViewModel() {
 
     data class Row(
@@ -37,6 +36,10 @@ class DailyReportViewModel @Inject constructor(
     private val _state = MutableStateFlow(DailyReportUiState())
     val state: StateFlow<DailyReportUiState> = _state.asStateFlow()
 
+    fun clearError() {
+        _state.update { it.copy(error = null) }
+    }
+
     fun load(startDate: String, endDate: String) {
         val start = "${startDate}T00:00:00"
         val end = "${endDate}T23:59:59"
@@ -47,9 +50,9 @@ class DailyReportViewModel @Inject constructor(
     private fun loadRows(start: String, end: String) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            orderService.dailyReport(start, end).awaitResult().fold(
+            orderRepository.loadDailyReport(start, end).fold(
                 onSuccess = { response ->
-                    val rows = response.data.orEmpty().flatMap { day ->
+                    val rows = response.flatMap { day ->
                         day.products.orEmpty().map { product ->
                             Row(
                                 date = day.date,
@@ -63,7 +66,7 @@ class DailyReportViewModel @Inject constructor(
                     _state.update { it.copy(loading = false, rows = rows, error = null) }
                 },
                 onFailure = { throwable ->
-                    _state.update { it.copy(loading = false, error = reportError(throwable)) }
+                    _state.update { it.copy(loading = false, error = throwable.toUserMessage("Failed to load report")) }
                 },
             )
         }
@@ -71,15 +74,9 @@ class DailyReportViewModel @Inject constructor(
 
     private fun loadVolume(start: String, end: String) {
         viewModelScope.launch {
-            orderService.orderVolume(start, end).awaitResult().onSuccess { response ->
-                _state.update { it.copy(volume = response.data) }
+            orderRepository.loadOrderVolume(start, end).onSuccess { volume ->
+                _state.update { it.copy(volume = volume) }
             }
         }
-    }
-
-    private fun reportError(throwable: Throwable): String? = when {
-        throwable is ApiException && (throwable.code == 401 || throwable.code == 403) -> null
-        throwable is ApiException -> "Failed to load report: HTTP ${throwable.code}"
-        else -> "Network error: ${throwable.message}"
     }
 }

@@ -6,9 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.CreateCustomerRequest
 import com.harmoni.pos.order.data.model.Customer
-import com.harmoni.pos.order.data.remote.CustomerService
-import com.harmoni.pos.order.data.repository.ApiException
-import com.harmoni.pos.order.data.repository.awaitResult
+import com.harmoni.pos.order.data.repository.toUserMessage
+import com.harmoni.pos.order.domain.repository.CustomerRepository
 import com.harmoni.pos.order.util.PhoneUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -33,7 +32,7 @@ data class CustomerPickerUiState(
 @HiltViewModel
 class CustomerPickerViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val customerService: CustomerService,
+    private val customerRepository: CustomerRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -65,7 +64,7 @@ class CustomerPickerViewModel @Inject constructor(
 
     private suspend fun search(query: String) {
         _state.update { it.copy(searching = true, status = "Searching…") }
-        customerService.searchCustomers(query, 0, 20).awaitResult().fold(
+        customerRepository.search(query, 0, 20).fold(
             onSuccess = { page ->
                 val results = page.content
                 _state.update {
@@ -82,7 +81,13 @@ class CustomerPickerViewModel @Inject constructor(
             },
             onFailure = { throwable ->
                 _state.update {
-                    it.copy(searching = false, status = errorMessage(throwable))
+                    it.copy(
+                        searching = false,
+                        status = throwable.toUserMessage(
+                            context.getString(R.string.customer_search_failed),
+                            silentAuth = false,
+                        ) ?: context.getString(R.string.customer_search_failed),
+                    )
                 }
             },
         )
@@ -107,7 +112,7 @@ class CustomerPickerViewModel @Inject constructor(
                 trimmedPhone,
                 trimmedEmail.ifEmpty { null },
             )
-            customerService.createCustomer(request).awaitResult().fold(
+            customerRepository.create(request).fold(
                 onSuccess = { customer ->
                     _state.update {
                         it.copy(registering = false, selectedCustomer = customer)
@@ -117,8 +122,10 @@ class CustomerPickerViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             registering = false,
-                            status = context.getString(R.string.customer_register_failed) +
-                                " (${errorMessage(throwable)})",
+                            status = throwable.toUserMessage(
+                                context.getString(R.string.customer_register_failed),
+                                silentAuth = false,
+                            ) ?: context.getString(R.string.customer_register_failed),
                         )
                     }
                 },
@@ -132,10 +139,5 @@ class CustomerPickerViewModel @Inject constructor(
 
     fun consumeSelection() {
         _state.update { it.copy(selectedCustomer = null) }
-    }
-
-    private fun errorMessage(throwable: Throwable): String = when (throwable) {
-        is ApiException -> "HTTP ${throwable.code}"
-        else -> "Network error: ${throwable.message.orEmpty()}"
     }
 }
