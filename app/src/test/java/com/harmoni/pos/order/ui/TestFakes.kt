@@ -13,13 +13,19 @@ import com.harmoni.pos.order.data.model.DiningTable
 import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.OrderPageResponse
 import com.harmoni.pos.order.data.model.OrderRequest
+import com.harmoni.pos.order.data.model.BestSellerResponse
 import com.harmoni.pos.order.data.model.ProductCustomization
+import com.harmoni.pos.order.data.model.RecommendationCopyRequest
+import com.harmoni.pos.order.data.model.RecommendationCopyResponse
+import com.harmoni.pos.order.data.model.RecommendationRequest
+import com.harmoni.pos.order.data.model.RecommendationResponse
 import com.harmoni.pos.order.data.model.ProductPageResponse
 import com.harmoni.pos.order.data.model.Settlement
 import com.harmoni.pos.order.data.model.User
 import com.harmoni.pos.order.data.model.CartItem
 import com.harmoni.pos.order.domain.repository.CustomerRepository
 import com.harmoni.pos.order.domain.repository.MenuRepository
+import com.harmoni.pos.order.domain.repository.RecommendationRepository
 import com.harmoni.pos.order.domain.repository.OrderRepository
 import com.harmoni.pos.order.domain.repository.TableRepository
 
@@ -149,4 +155,17 @@ class FakeReceiptFormatter : ReceiptFormatter {
     ): String = "table-receipt"
 
     override fun settlement(settlement: Settlement): String = "settlement"
+}
+
+class FakeRecommendationRepository : RecommendationRepository {
+    override suspend fun suggestions(
+        request: RecommendationRequest,
+    ): Result<RecommendationResponse> = Result.success(RecommendationResponse())
+
+    override suspend fun copy(
+        request: RecommendationCopyRequest,
+    ): Result<RecommendationCopyResponse> = Result.success(RecommendationCopyResponse())
+
+    override suspend fun bestSellers(limit: Int): Result<BestSellerResponse> =
+        Result.success(BestSellerResponse())
 }

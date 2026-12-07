@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.ViewList
@@ -74,6 +75,7 @@ import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.CartItem
 import com.harmoni.pos.order.data.model.Category
 import com.harmoni.pos.order.data.model.Product
+import com.harmoni.pos.order.data.model.RecommendationSuggestion
 import com.harmoni.pos.order.data.model.Sku
 import com.harmoni.pos.order.ui.common.filterProducts
 import com.harmoni.pos.order.ui.common.rememberPrintRequest
@@ -102,6 +104,8 @@ fun OrderFormScreen(
     val submitting by viewModel.submittingFlow.collectAsStateWithLifecycle()
     val formError by viewModel.errorFlow.collectAsStateWithLifecycle()
     val menuState by menuViewModel.state.collectAsStateWithLifecycle()
+    val bestSellerIds by viewModel.bestSellerIdsFlow.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestionsFlow.collectAsStateWithLifecycle()
 
     var query by rememberSaveable { mutableStateOf("") }
     var listMode by rememberSaveable { mutableStateOf(false) }
@@ -114,6 +118,8 @@ fun OrderFormScreen(
     LaunchedEffect(menuViewModel) {
         viewModel.ensureActiveTab()
         menuViewModel.loadCategories()
+        viewModel.loadBestSellersIfNeeded()
+        viewModel.requestRecommendations()
     }
 
     fun printKitchen() {
@@ -222,6 +228,7 @@ fun OrderFormScreen(
                 categoryName = menuState.selectedCategoryName,
                 products = filtered,
                 quantities = quantities,
+                bestSellerIds = bestSellerIds,
                 loading = menuState.loadingProducts,
                 loadingMore = menuState.loadingMore,
                 error = menuState.error,
@@ -247,6 +254,9 @@ fun OrderFormScreen(
                 discount = discount,
                 total = total,
                 images = imagesByProduct,
+                suggestions = suggestions,
+                onAddSuggestion = viewModel::addSuggestion,
+                onDismissSuggestion = viewModel::dismissSuggestion,
                 onCustomerClick = onCustomerClick,
                 onPreviewClick = { showPreview = true },
                 onPrintClick = {
@@ -430,6 +440,7 @@ private fun ProductPane(
     categoryName: String,
     products: List<Product>,
     quantities: Map<Int, Int>,
+    bestSellerIds: Set<Int>,
     loading: Boolean,
     loadingMore: Boolean,
     error: String?,
@@ -538,6 +549,7 @@ private fun ProductPane(
                         ProductListRow(
                             product = product,
                             inCart = quantities[product.id] ?: 0,
+                            isBestSeller = bestSellerIds.contains(product.id),
                             onClick = { onProductClick(product) },
                         )
                     }
@@ -554,6 +566,7 @@ private fun ProductPane(
                         ProductCard(
                             product = product,
                             inCart = quantities[product.id] ?: 0,
+                            isBestSeller = bestSellerIds.contains(product.id),
                             onClick = { onProductClick(product) },
                         )
                     }
@@ -635,7 +648,12 @@ private fun EmptyProducts(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ProductCard(product: Product, inCart: Int, onClick: () -> Unit) {
+private fun ProductCard(
+    product: Product,
+    inCart: Int,
+    isBestSeller: Boolean,
+    onClick: () -> Unit,
+) {
     val skus = product.skus.orEmpty()
     val sku = remember(product.id) { defaultSku(product) }
     val imageUrl = product.productImage?.url.orEmpty()
@@ -665,7 +683,14 @@ private fun ProductCard(product: Product, inCart: Int, onClick: () -> Unit) {
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-                if (product.badge.isNotBlank()) {
+                if (isBestSeller) {
+                    Badge(
+                        text = stringResource(R.string.best_seller),
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp),
+                    )
+                } else if (product.badge.isNotBlank()) {
                     Badge(
                         text = product.badge,
                         modifier = Modifier
@@ -788,7 +813,12 @@ private fun AddButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun ProductListRow(product: Product, inCart: Int, onClick: () -> Unit) {
+private fun ProductListRow(
+    product: Product,
+    inCart: Int,
+    isBestSeller: Boolean,
+    onClick: () -> Unit,
+) {
     val skus = product.skus.orEmpty()
     val sku = remember(product.id) { defaultSku(product) }
     val imageUrl = product.productImage?.url.orEmpty()
@@ -841,6 +871,14 @@ private fun ProductListRow(product: Product, inCart: Int, onClick: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                if (isBestSeller) {
+                    Text(
+                        text = stringResource(R.string.best_seller),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 if (skus.size > 1) {
                     Text(
                         text = skus.joinToString(" / ") { it.name },
@@ -902,6 +940,86 @@ private fun QtyBadge(quantity: Int, modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+private fun SuggestionsSection(
+    suggestions: List<RecommendationSuggestion>,
+    onAdd: (RecommendationSuggestion) -> Unit,
+    onDismiss: (RecommendationSuggestion) -> Unit,
+) {
+    if (suggestions.isEmpty()) return
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.suggested_for_order),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        suggestions.take(3).forEach { suggestion ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = suggestion.name,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = suggestion.copy ?: reasonLabel(suggestion.reason),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = CurrencyUtils.formatRp(suggestion.price),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+                IconButton(onClick = { onAdd(suggestion) }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_add),
+                        contentDescription = stringResource(R.string.add_to_cart),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                IconButton(onClick = { onDismiss(suggestion) }, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.dismiss),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun reasonLabel(reason: String): String = when (reason) {
+    "FREQUENTLY_BOUGHT_WITH" -> stringResource(R.string.frequently_bought)
+    "CUSTOMER_FAVORITE" -> stringResource(R.string.customer_favorite)
+    else -> stringResource(R.string.popular_today)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun OrderPane(
@@ -913,6 +1031,9 @@ private fun OrderPane(
     discount: Double,
     total: Double,
     images: Map<Int, String>,
+    suggestions: List<RecommendationSuggestion>,
+    onAddSuggestion: (RecommendationSuggestion) -> Unit,
+    onDismissSuggestion: (RecommendationSuggestion) -> Unit,
     onCustomerClick: () -> Unit,
     onPreviewClick: () -> Unit,
     onPrintClick: () -> Unit,
@@ -1043,6 +1164,11 @@ private fun OrderPane(
                 )
             }
         }
+        SuggestionsSection(
+            suggestions = suggestions,
+            onAdd = onAddSuggestion,
+            onDismiss = onDismissSuggestion,
+        )
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.padding(12.dp)) {
                 Row(

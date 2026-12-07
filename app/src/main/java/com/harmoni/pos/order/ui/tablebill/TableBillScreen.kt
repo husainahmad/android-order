@@ -55,12 +55,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.OrderStatus
 import com.harmoni.pos.order.ui.common.rememberPrintRequest
-import com.harmoni.pos.order.ui.designsystem.PosBrandMark
 import com.harmoni.pos.order.ui.designsystem.PosErrorBanner
 import com.harmoni.pos.order.ui.designsystem.PosSettingsFooter
 import com.harmoni.pos.order.ui.designsystem.PosSummaryRow
+import com.harmoni.pos.order.ui.designsystem.PosTopAppBar
 import com.harmoni.pos.order.ui.designsystem.PosTopTab
-import com.harmoni.pos.order.ui.designsystem.PosUserAvatar
+import com.harmoni.pos.order.ui.designsystem.orderStatusLabel
+import com.harmoni.pos.order.ui.designsystem.orderStatusStyle
 import com.harmoni.pos.order.ui.orderform.showCustomerPicker
 import com.harmoni.pos.order.ui.payment.PaymentViewModel
 import com.harmoni.pos.order.ui.payment.TablePaymentDialog
@@ -313,76 +314,67 @@ private fun TableBillScreen(
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PosBrandMark(modifier = Modifier.padding(start = 12.dp, end = 10.dp))
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 4.dp, end = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PosTopTab(
-                        label = stringResource(R.string.back_to_table),
-                        selected = false,
-                        onClick = onBack,
-                    )
-                    PosTopTab(
-                        label = stringResource(
-                            R.string.table_bill_title,
-                            state.table?.name.orEmpty().ifBlank { "#${state.table?.id ?: 0}" },
-                        ),
-                        selected = true,
-                        onClick = onReload,
-                    )
-                    PosTopTab(
-                        label = state.customer.ifBlank {
-                            stringResource(R.string.add_customer_short)
-                        },
-                        selected = false,
-                        onClick = onCustomerClick,
-                    )
-                    val floor = state.table?.let { table ->
-                        table.floorName.ifBlank { table.zone }
-                    }.orEmpty()
-                    Text(
-                        text = stringResource(
-                            R.string.table_bill_meta,
-                            floor,
-                            state.table?.guestCount ?: 0,
-                            TimeFormat.formatClock(state.table?.openedAt.orEmpty()),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 10.dp, end = 8.dp),
-                        maxLines = 1,
-                    )
-                    if (state.memberTableNumbers.isNotEmpty()) {
+            PosTopAppBar(
+                username = username,
+                onLogout = onLogout,
+                content = {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 4.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PosTopTab(
+                            label = stringResource(R.string.back_to_table),
+                            selected = false,
+                            onClick = onBack,
+                        )
+                        PosTopTab(
+                            label = stringResource(
+                                R.string.table_bill_title,
+                                state.table?.name.orEmpty().ifBlank { "#${state.table?.id ?: 0}" },
+                            ),
+                            selected = true,
+                            onClick = onReload,
+                        )
+                        PosTopTab(
+                            label = state.customer.ifBlank {
+                                stringResource(R.string.add_customer_short)
+                            },
+                            selected = false,
+                            onClick = onCustomerClick,
+                        )
+                        val floor = state.table?.let { table ->
+                            table.floorName.ifBlank { table.zone }
+                        }.orEmpty()
                         Text(
                             text = stringResource(
-                                R.string.table_bill_merged,
-                                state.memberTableNumbers.size + 1,
+                                R.string.table_bill_meta,
+                                floor,
+                                state.table?.guestCount ?: 0,
+                                TimeFormat.formatClock(state.table?.openedAt.orEmpty()),
                             ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 4.dp, end = 8.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 10.dp, end = 8.dp),
                             maxLines = 1,
                         )
+                        if (state.memberTableNumbers.isNotEmpty()) {
+                            Text(
+                                text = stringResource(
+                                    R.string.table_bill_merged,
+                                    state.memberTableNumbers.size + 1,
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 4.dp, end = 8.dp),
+                                maxLines = 1,
+                            )
+                        }
                     }
-                }
-                TextButton(onClick = onLogout) {
-                    Text(stringResource(R.string.logout))
-                }
-                PosUserAvatar(
-                    username = username,
-                    modifier = Modifier.padding(start = 4.dp, end = 14.dp),
-                )
-            }
+                },
+            )
 
             PosErrorBanner(message = state.error, onDismiss = onErrorDismiss)
 
@@ -553,37 +545,11 @@ private fun BillItemRow(item: BillItem) {
 
 @Composable
 private fun StatusChip(status: String) {
-    val (label, background, foreground) = when (status.uppercase()) {
-        OrderStatus.PENDING -> Triple(
-            stringResource(R.string.table_bill_status_pending),
-            MaterialTheme.colorScheme.tertiaryContainer,
-            MaterialTheme.colorScheme.onTertiaryContainer,
-        )
-
-        OrderStatus.CONFIRMED -> Triple(
-            stringResource(R.string.filter_confirmed),
-            MaterialTheme.colorScheme.primaryContainer,
-            MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-
-        OrderStatus.PAID -> Triple(
-            stringResource(R.string.filter_paid),
-            MaterialTheme.colorScheme.surfaceContainerHighest,
-            MaterialTheme.colorScheme.onSurface,
-        )
-
-        OrderStatus.VOID -> Triple(
-            stringResource(R.string.filter_void),
-            MaterialTheme.colorScheme.errorContainer,
-            MaterialTheme.colorScheme.onErrorContainer,
-        )
-
-        else -> Triple(status, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    Surface(color = background, shape = RoundedCornerShape(999.dp)) {
+    val style = orderStatusStyle(status)
+    Surface(color = style.container, shape = RoundedCornerShape(999.dp)) {
         Text(
-            text = label,
-            color = foreground,
+            text = orderStatusLabel(status),
+            color = style.content,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),

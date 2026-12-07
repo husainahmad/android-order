@@ -81,6 +81,6 @@ class DefaultOrderRepository @Inject constructor(
 
     private suspend fun <T : Any> unwrap(call: Call<ApiResponse<T>>, emptyMessage: String): Result<T> =
         call.awaitResult().mapCatching { body ->
-            body.getData() ?: throw ApiException(0, emptyMessage)
+            body.data ?: throw ApiException(0, emptyMessage)
         }
 }

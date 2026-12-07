@@ -78,7 +78,7 @@ class LoginViewModel @Inject constructor(
                 }
                 return@launch
             }
-            if (auth.getAccessToken().isEmpty()) {
+            if (auth.accessToken.isEmpty()) {
                 _state.update { it.copy(isLoading = false, error = "Login failed: HTTP 200") }
                 return@launch
             }

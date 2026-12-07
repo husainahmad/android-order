@@ -330,13 +330,13 @@ private fun OrderRow(
     order: Order,
     onClick: () -> Unit,
 ) {
-    val customer = order.getCustomerName().trim().ifEmpty { stringResource(R.string.walk_in) }
-    val typeLabel = if (Order.SERVICE_TYPE_TAKEAWAY_NAME.equals(order.getServiceTypeName(), ignoreCase = true)) {
+    val customer = order.customerName.trim().ifEmpty { stringResource(R.string.walk_in) }
+    val typeLabel = if (Order.SERVICE_TYPE_TAKEAWAY_NAME.equals(order.serviceTypeName, ignoreCase = true)) {
         stringResource(R.string.takeaway)
     } else {
         stringResource(R.string.dine_in)
     }
-    val discountColor = if (order.getDiscountTotal() > 0) {
+    val discountColor = if (order.discountTotal > 0) {
         MaterialTheme.colorScheme.error
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
@@ -351,13 +351,13 @@ private fun OrderRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CellText(
-            text = order.getOrderNo(),
+            text = order.orderNo,
             weight = 1.45f,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
         )
         CellText(
-            text = TimeUtils.toJakarta(order.getCreatedAt()),
+            text = TimeUtils.toJakarta(order.createdAt),
             weight = 1.2f,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -370,19 +370,19 @@ private fun OrderRow(
         OrderPaymentBadge(order = order, modifier = Modifier.weight(0.95f))
         OrderStatusBadge(order = order, modifier = Modifier.weight(0.95f))
         CellText(
-            text = CurrencyUtils.formatRpOrders(order.getSubTotal()),
+            text = CurrencyUtils.formatRpOrders(order.subTotal),
             weight = 1.0f,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             end = true,
         )
         CellText(
-            text = CurrencyUtils.formatRpOrders(order.getDiscountTotal()),
+            text = CurrencyUtils.formatRpOrders(order.discountTotal),
             weight = 0.9f,
             color = discountColor,
             end = true,
         )
         CellText(
-            text = CurrencyUtils.formatRpOrders(order.getGrandTotal()),
+            text = CurrencyUtils.formatRpOrders(order.grandTotal),
             weight = 1.05f,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,

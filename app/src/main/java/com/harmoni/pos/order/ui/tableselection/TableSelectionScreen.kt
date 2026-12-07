@@ -49,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -66,22 +65,19 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.DiningTable
-import com.harmoni.pos.order.ui.designsystem.PosBrandMark
 import com.harmoni.pos.order.ui.designsystem.PosErrorBanner
 import com.harmoni.pos.order.ui.designsystem.PosSettingsFooter
-import com.harmoni.pos.order.ui.designsystem.PosUserAvatar
+import com.harmoni.pos.order.ui.designsystem.PosTopAppBar
+import com.harmoni.pos.order.ui.designsystem.tableStatusLabel
+import com.harmoni.pos.order.ui.designsystem.tableStatusStyle
 import com.harmoni.pos.order.ui.orderform.showCustomerPicker
 import com.harmoni.pos.order.ui.settings.rememberSettingsLauncher
 import com.harmoni.pos.order.ui.session.SessionViewModel
+import com.harmoni.pos.order.ui.theme.LocalPosExtraColors
 import com.harmoni.pos.order.ui.theme.ThemeController
 import com.harmoni.pos.order.util.CurrencyUtils
 import com.harmoni.pos.order.util.findFragmentActivity
 import kotlin.math.roundToInt
-
-private val OccupiedGreen = Color(0xFF0B6B4F)
-private val SelectedBlack = Color(0xFF1B1B1B)
-private val ReservedYellow = Color(0xFFFFF2C8)
-private val ReservedInk = Color(0xFF8A6A18)
 
 @Composable
 fun TableSelectionRoute(
@@ -286,52 +282,41 @@ private fun TableSelectionScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PosBrandMark(
-                modifier = Modifier.padding(start = 12.dp, end = 10.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = stringResource(R.string.cashier_format, username.ifBlank { "-" }),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 10.dp, end = 4.dp),
-            )
-            TextButton(onClick = onRefresh, enabled = !state.isLoading) {
-                Text(stringResource(R.string.refresh))
-            }
-            if (savingLayout) {
-                CircularProgressIndicator(
-                    modifier = Modifier
-                        .padding(end = 6.dp)
-                        .size(18.dp),
-                    strokeWidth = 2.dp,
-                )
-            }
-            TextButton(onClick = onToggleLayoutEdit, enabled = !state.isLoading) {
+        PosTopAppBar(
+            username = username,
+            onLogout = onBackToLogin,
+            content = {
+                Spacer(Modifier.weight(1f))
                 Text(
-                    stringResource(
-                        if (layoutEditMode) {
-                            R.string.table_layout_done
-                        } else {
-                            R.string.table_layout_edit
-                        },
-                    ),
+                    text = stringResource(R.string.cashier_format, username.ifBlank { "-" }),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 10.dp, end = 4.dp),
                 )
-            }
-            TextButton(onClick = onBackToLogin) {
-                Text(stringResource(R.string.logout))
-            }
-            PosUserAvatar(
-                username = username,
-                modifier = Modifier.padding(start = 4.dp, end = 14.dp),
-            )
-        }
+                TextButton(onClick = onRefresh, enabled = !state.isLoading) {
+                    Text(stringResource(R.string.refresh))
+                }
+                if (savingLayout) {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                }
+                TextButton(onClick = onToggleLayoutEdit, enabled = !state.isLoading) {
+                    Text(
+                        stringResource(
+                            if (layoutEditMode) {
+                                R.string.table_layout_done
+                            } else {
+                                R.string.table_layout_edit
+                            },
+                        ),
+                    )
+                }
+            },
+        )
 
         Row(
             modifier = Modifier
@@ -632,20 +617,21 @@ private fun MergeTargetDialog(
 
 @Composable
 private fun ZonePill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val extra = LocalPosExtraColors.current
     Surface(
         modifier = Modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(50),
-        color = if (selected) SelectedBlack else MaterialTheme.colorScheme.surface,
+        color = if (selected) extra.tableSelectedContainer else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             1.dp,
-            if (selected) SelectedBlack else MaterialTheme.colorScheme.outlineVariant,
+            if (selected) extra.tableSelectedContainer else MaterialTheme.colorScheme.outlineVariant,
         ),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Bold,
-            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) extra.onTableSelected else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
         )
     }
@@ -656,6 +642,7 @@ private enum class LegendMarker { Outline, Occupied, Reserved, Bill }
 @Composable
 private fun LegendItem(label: String, marker: LegendMarker) {
     val shape = RoundedCornerShape(2.dp)
+    val extra = LocalPosExtraColors.current
     Row(
         modifier = Modifier.padding(start = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -670,18 +657,18 @@ private fun LegendItem(label: String, marker: LegendMarker) {
             LegendMarker.Occupied -> Box(
                 modifier = Modifier
                     .size(12.dp)
-                    .background(OccupiedGreen, shape),
+                    .background(extra.tableOccupiedContainer, shape),
             )
             LegendMarker.Reserved -> Surface(
                 modifier = Modifier.size(12.dp),
                 shape = shape,
-                color = ReservedYellow,
-                border = BorderStroke(1.dp, ReservedInk),
+                color = extra.tableReservedContainer,
+                border = BorderStroke(1.dp, extra.tableReservedBorder),
             ) {}
             LegendMarker.Bill -> Box(
                 modifier = Modifier
                     .size(12.dp)
-                    .background(SelectedBlack, shape),
+                    .background(extra.tableBillRequestedContainer, shape),
             )
         }
         Text(
@@ -775,7 +762,7 @@ private fun TableCard(
     onLayoutCommit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = tableCardColors(table, selected)
+    val statusStyle = tableStatusStyle(table.status, selected)
     val secondary = tableSecondaryLabel(table)
     val shape = when (table.shape.uppercase()) {
         "ROUND" -> CircleShape
@@ -842,8 +829,8 @@ private fun TableCard(
     Surface(
         modifier = modifier,
         shape = shape,
-        color = colors.first,
-        border = BorderStroke(1.dp, colors.second),
+        color = statusStyle.container,
+        border = BorderStroke(1.dp, statusStyle.border),
     ) {
         Box(Modifier.fillMaxSize()) {
             Column(
@@ -859,14 +846,14 @@ private fun TableCard(
                     text = table.name,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = colors.third,
+                    color = statusStyle.content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = secondary,
                     style = MaterialTheme.typography.labelSmall,
-                    color = colors.third,
+                    color = statusStyle.content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -875,7 +862,7 @@ private fun TableCard(
                         text = mergeLabel,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = colors.third,
+                        color = statusStyle.content,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -887,29 +874,11 @@ private fun TableCard(
                         .align(Alignment.BottomEnd)
                         .size(20.dp)
                         .padding(3.dp)
-                        .background(colors.second, RoundedCornerShape(4.dp))
+                        .background(statusStyle.border, RoundedCornerShape(4.dp))
                         .then(resizeModifier),
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun tableCardColors(
-    table: DiningTable,
-    selected: Boolean,
-): Triple<Color, Color, Color> {
-    if (selected) return Triple(SelectedBlack, SelectedBlack, Color.White)
-    return when (table.status.uppercase()) {
-        DiningTable.STATUS_OCCUPIED -> Triple(OccupiedGreen, OccupiedGreen, Color.White)
-        DiningTable.STATUS_BILL_REQUESTED -> Triple(SelectedBlack, SelectedBlack, Color.White)
-        DiningTable.STATUS_RESERVED -> Triple(ReservedYellow, ReservedInk, ReservedInk)
-        else -> Triple(
-            MaterialTheme.colorScheme.surface,
-            MaterialTheme.colorScheme.outline,
-            MaterialTheme.colorScheme.onSurface,
-        )
     }
 }
 
@@ -1185,16 +1154,6 @@ private fun InfoLine(label: String, value: String) {
         )
     }
 }
-
-@Composable
-private fun tableStatusLabel(status: String): String = stringResource(
-    when (status.uppercase()) {
-        DiningTable.STATUS_OCCUPIED -> R.string.table_status_occupied
-        DiningTable.STATUS_RESERVED -> R.string.table_status_reserved
-        DiningTable.STATUS_BILL_REQUESTED -> R.string.table_status_bill_requested
-        else -> R.string.table_status_available
-    },
-)
 
 private enum class TableStatusAction {
     Seat,

@@ -5,6 +5,7 @@ import com.harmoni.pos.order.data.remote.AuthService
 import com.harmoni.pos.order.data.remote.CustomerService
 import com.harmoni.pos.order.data.remote.MenuService
 import com.harmoni.pos.order.data.remote.OrderService
+import com.harmoni.pos.order.data.remote.RecommendationService
 import com.harmoni.pos.order.data.remote.TableService
 import dagger.Module
 import dagger.Provides
@@ -26,6 +27,9 @@ object NetworkModule {
 
     @Provides
     fun provideTableService(): TableService = ApiClient.tableService()
+
+    @Provides
+    fun provideRecommendationService(): RecommendationService = ApiClient.recommendationService()
 
     @Provides
     fun provideCustomerService(): CustomerService = ApiClient.customerService()

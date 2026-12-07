@@ -11,12 +11,14 @@ import com.harmoni.pos.order.data.repository.DefaultCustomerRepository
 import com.harmoni.pos.order.data.repository.DefaultDeviceRepository
 import com.harmoni.pos.order.data.repository.DefaultMenuRepository
 import com.harmoni.pos.order.data.repository.DefaultOrderRepository
+import com.harmoni.pos.order.data.repository.DefaultRecommendationRepository
 import com.harmoni.pos.order.data.repository.DefaultTableRepository
 import com.harmoni.pos.order.domain.repository.AuthRepository
 import com.harmoni.pos.order.domain.repository.CustomerRepository
 import com.harmoni.pos.order.domain.repository.DeviceRepository
 import com.harmoni.pos.order.domain.repository.MenuRepository
 import com.harmoni.pos.order.domain.repository.OrderRepository
+import com.harmoni.pos.order.domain.repository.RecommendationRepository
 import com.harmoni.pos.order.domain.repository.TableRepository
 import com.harmoni.pos.order.util.AndroidStringProvider
 import com.harmoni.pos.order.util.StringProvider
@@ -40,6 +42,11 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindTableRepository(impl: DefaultTableRepository): TableRepository
+
+    @Binds
+    abstract fun bindRecommendationRepository(
+        impl: DefaultRecommendationRepository,
+    ): RecommendationRepository
 
     @Binds
     abstract fun bindMenuRepository(impl: DefaultMenuRepository): MenuRepository

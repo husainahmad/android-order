@@ -88,7 +88,7 @@ fun OrderDetailRoute(
         onPrintReceipt = onPrintReceipt,
         onPrintKitchen = onPrintKitchen,
         onPay = onPay,
-        onVoid = { viewModel.voidOrder(order.getId()) },
+        onVoid = { viewModel.voidOrder(order.id) },
         receiptPreview = receiptPreview,
         kitchenPreview = kitchenPreview,
     )
@@ -196,12 +196,12 @@ private fun OrderDetailHeader(
     order: Order,
     onClose: () -> Unit,
 ) {
-    val typeLabel = if (Order.SERVICE_TYPE_TAKEAWAY_NAME.equals(order.getServiceTypeName(), ignoreCase = true)) {
+    val typeLabel = if (Order.SERVICE_TYPE_TAKEAWAY_NAME.equals(order.serviceTypeName, ignoreCase = true)) {
         stringResource(R.string.takeaway)
     } else {
         stringResource(R.string.dine_in)
     }
-    val meta = "${TimeUtils.toJakarta(order.getCreatedAt())} • $typeLabel"
+    val meta = "${TimeUtils.toJakarta(order.createdAt)} • $typeLabel"
 
     Row(
         modifier = Modifier
@@ -211,7 +211,7 @@ private fun OrderDetailHeader(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = order.getOrderNo(),
+                text = order.orderNo,
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -239,8 +239,8 @@ private fun OrderDetailHeader(
 
 @Composable
 private fun OrderSummaryCard(order: Order) {
-    val customer = order.getCustomerName().trim().ifEmpty { stringResource(R.string.walk_in) }
-    val method = order.getPaymentName()
+    val customer = order.customerName.trim().ifEmpty { stringResource(R.string.walk_in) }
+    val method = order.paymentName
     val payment = if (PaymentMethods.PAYMENT_QR.equals(method, ignoreCase = true)) {
         stringResource(R.string.payment_qris)
     } else {
@@ -275,7 +275,7 @@ private fun OrderSummaryCard(order: Order) {
             Column(horizontalAlignment = Alignment.End) {
                 SummaryLabel(stringResource(R.string.total))
                 Text(
-                    text = CurrencyUtils.formatRp(order.getGrandTotal()),
+                    text = CurrencyUtils.formatRp(order.grandTotal),
                     modifier = Modifier.padding(top = 2.dp),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Black,
@@ -382,7 +382,7 @@ private fun SkuLineRow(sku: OrderDetailSku) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = sku.getSkuName(),
+            text = sku.skuName,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -397,14 +397,14 @@ private fun SkuLineRow(sku: OrderDetailSku) {
                 .padding(horizontal = 8.dp, vertical = 3.dp),
         ) {
             Text(
-                text = "x${sku.getQuantity().toInt()}",
+                text = "x${sku.quantity.toInt()}",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
         Text(
-            text = CurrencyUtils.formatRp(sku.getAmount()),
+            text = CurrencyUtils.formatRp(sku.amount),
             modifier = Modifier
                 .width(110.dp)
                 .padding(start = 8.dp),
@@ -425,7 +425,7 @@ private fun CustomLineRow(line: OrderCustomizationLine) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = line.getGroupedDisplayName(),
+            text = line.groupedDisplayName,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -433,8 +433,8 @@ private fun CustomLineRow(line: OrderCustomizationLine) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = if (line.getAmount() > 0) {
-                "+" + CurrencyUtils.formatRp(line.getAmount())
+            text = if (line.amount > 0) {
+                "+" + CurrencyUtils.formatRp(line.amount)
             } else {
                 ""
             },
@@ -583,13 +583,13 @@ private sealed interface DetailRow {
 
 private fun detailRows(order: Order): List<DetailRow> {
     val rows = ArrayList<DetailRow>()
-    order.getOrderDetails()?.filterNotNull()?.forEach { detail ->
-        rows.add(DetailRow.ProductHeader(detail.getProductName(), detail.getRemark()))
-        detail.getOrderDetailSkus().filterNotNull().forEach { sku ->
+    order.orderDetails?.filterNotNull()?.forEach { detail ->
+        rows.add(DetailRow.ProductHeader(detail.productName, detail.remark))
+        detail.orderDetailSkus.filterNotNull().forEach { sku ->
             rows.add(DetailRow.SkuLine(sku))
             detail.getCustomizationsForSku(sku).forEach { rows.add(DetailRow.CustomLine(it)) }
         }
-        detail.getUnattachedCustomizations().forEach { rows.add(DetailRow.CustomLine(it)) }
+        detail.unattachedCustomizations.forEach { rows.add(DetailRow.CustomLine(it)) }
     }
     return rows
 }

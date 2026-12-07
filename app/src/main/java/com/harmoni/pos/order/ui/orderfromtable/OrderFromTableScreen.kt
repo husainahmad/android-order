@@ -51,7 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -67,10 +66,9 @@ import com.harmoni.pos.order.data.model.Product
 import com.harmoni.pos.order.ui.common.filterProducts
 import com.harmoni.pos.order.ui.common.openProductDetail
 import com.harmoni.pos.order.ui.common.rememberProductQuantities
-import com.harmoni.pos.order.ui.designsystem.PosBrandMark
 import com.harmoni.pos.order.ui.designsystem.PosErrorBanner
 import com.harmoni.pos.order.ui.designsystem.PosSettingsFooter
-import com.harmoni.pos.order.ui.designsystem.PosUserAvatar
+import com.harmoni.pos.order.ui.designsystem.PosTopAppBar
 import com.harmoni.pos.order.ui.menu.MenuViewModel
 import com.harmoni.pos.order.ui.session.SessionViewModel
 import com.harmoni.pos.order.ui.orderform.showCustomerPicker
@@ -79,8 +77,6 @@ import com.harmoni.pos.order.ui.theme.ThemeController
 import com.harmoni.pos.order.util.CurrencyUtils
 import com.harmoni.pos.order.util.Pagination
 import com.harmoni.pos.order.util.findFragmentActivity
-
-private val SelectedBlack = Color(0xFF1B1B1B)
 
 @Composable
 fun OrderFromTableRoute(
@@ -151,65 +147,56 @@ fun OrderFromTableRoute(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 720.dp
         Column(Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PosBrandMark(
-                    modifier = Modifier.padding(start = 12.dp, end = 10.dp),
-                )
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.back_to_table),
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 4.dp, end = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.add_order_table,
-                            state.table?.name.orEmpty().ifBlank { "#$tableId" },
-                        ),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                    )
-                    TextButton(onClick = ::openCustomerPicker) {
-                        Text(
-                            state.customer.ifBlank {
-                                stringResource(R.string.add_customer_short)
-                            },
+            PosTopAppBar(
+                username = username,
+                onLogout = onLogout,
+                startContent = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.back_to_table),
                         )
                     }
-                    Text(
-                        text = tableMeta(
-                            state.table?.zone,
-                            state.table?.guestCount,
-                            state.table?.openedAt,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 10.dp, end = 8.dp),
-                        maxLines = 1,
-                    )
-                }
-                TextButton(onClick = onLogout) {
-                    Text(stringResource(R.string.logout))
-                }
-                PosUserAvatar(
-                    username = username,
-                    modifier = Modifier.padding(start = 4.dp, end = 14.dp),
-                )
-            }
+                },
+                content = {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 4.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.add_order_table,
+                                state.table?.name.orEmpty().ifBlank { "#$tableId" },
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                        TextButton(onClick = ::openCustomerPicker) {
+                            Text(
+                                state.customer.ifBlank {
+                                    stringResource(R.string.add_customer_short)
+                                },
+                            )
+                        }
+                        Text(
+                            text = tableMeta(
+                                state.table?.zone,
+                                state.table?.guestCount,
+                                state.table?.openedAt,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 10.dp, end = 8.dp),
+                            maxLines = 1,
+                        )
+                    }
+                },
+            )
 
             PosErrorBanner(message = state.error, onDismiss = viewModel::clearError)
             state.lastSentOrder?.let {
@@ -403,17 +390,29 @@ private fun CategoryPill(label: String, selected: Boolean, onClick: () -> Unit) 
     Surface(
         modifier = Modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(50),
-        color = if (selected) SelectedBlack else MaterialTheme.colorScheme.surface,
+        color = if (selected) {
+            MaterialTheme.colorScheme.inverseSurface
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
         border = BorderStroke(
             1.dp,
-            if (selected) SelectedBlack else MaterialTheme.colorScheme.outlineVariant,
+            if (selected) {
+                MaterialTheme.colorScheme.inverseSurface
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            },
         ),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Bold,
-            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) {
+                MaterialTheme.colorScheme.inverseOnSurface
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
         )
     }
@@ -488,14 +487,14 @@ private fun StepperButton(label: String, onClick: () -> Unit) {
             .size(32.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
-        color = SelectedBlack,
+        color = MaterialTheme.colorScheme.inverseSurface,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.inverseOnSurface,
             )
         }
     }

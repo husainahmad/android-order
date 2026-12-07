@@ -34,9 +34,9 @@ data class OrdersUiState(
     val visibleOrders: List<Order>
         get() = when (filter) {
             OrderFilter.ALL -> orders
-            OrderFilter.PAID -> orders.filter { it.isPaid }
-            OrderFilter.CONFIRMED -> orders.filter { it.isConfirmed }
-            OrderFilter.VOID -> orders.filter { it.isVoid }
+            OrderFilter.PAID -> orders.filter { it.isPaid() }
+            OrderFilter.CONFIRMED -> orders.filter { it.isConfirmed() }
+            OrderFilter.VOID -> orders.filter { it.isVoid() }
         }
 
     val isFiltering: Boolean get() = filter != OrderFilter.ALL
@@ -60,10 +60,10 @@ class OrdersViewModel @Inject constructor(
         viewModelScope.launch {
             orderRepository.loadOrdersPage(Pagination.PAGE_SIZE, null).fold(
                 onSuccess = { page ->
-                    nextCursor = page.getNextCursor()
+                    nextCursor = page.nextCursor
                     _state.update {
                         it.copy(
-                            orders = page.getOrders(),
+                            orders = page.orders,
                             isLoading = false,
                             hasMore = page.hasMore(),
                             error = null,
@@ -93,10 +93,10 @@ class OrdersViewModel @Inject constructor(
                     val existing = _state.value.orders
                     val known = existing.mapTo(HashSet()) { it.id }
                     val merged = ArrayList(existing)
-                    page.getOrders().forEach { order ->
+                    page.orders.forEach { order ->
                         if (known.add(order.id)) merged.add(order)
                     }
-                    nextCursor = page.getNextCursor()
+                    nextCursor = page.nextCursor
                     _state.update {
                         it.copy(
                             orders = merged,

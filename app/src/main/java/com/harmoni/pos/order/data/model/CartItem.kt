@@ -1,0 +1,171 @@
+package com.harmoni.pos.order.data.model
+
+import java.util.LinkedHashMap
+
+class CartItem(
+    val productId: Int,
+    val productName: String,
+    val categoryId: Int,
+    val skuId: Int,
+    val skuName: String,
+    /** Base SKU price, before customization surcharges. */
+    val price: Double,
+    quantity: Int,
+    customizations: List<SelectedCustomization>?,
+    remark: String?,
+) {
+    private val customizationList: MutableList<SelectedCustomization> =
+        customizations?.toMutableList() ?: ArrayList()
+    private var remarkValue: String? = normalizeRemark(remark)
+
+    var quantity: Int = quantity
+        private set
+
+    val customizations: List<SelectedCustomization> get() = customizationList
+
+    /** Kitchen instruction for this line, or an empty string when none. */
+    val remark: String get() = remarkValue ?: ""
+
+    constructor(
+        productId: Int,
+        productName: String,
+        categoryId: Int,
+        skuId: Int,
+        skuName: String,
+        price: Double,
+        quantity: Int,
+    ) : this(productId, productName, categoryId, skuId, skuName, price, quantity, null, null)
+
+    constructor(
+        productId: Int,
+        productName: String,
+        categoryId: Int,
+        skuId: Int,
+        skuName: String,
+        price: Double,
+        quantity: Int,
+        customizations: List<SelectedCustomization>?,
+    ) : this(productId, productName, categoryId, skuId, skuName, price, quantity, customizations, null)
+
+    /**
+     * Identity of the line, not of the product. Two lines of the same SKU with
+     * different customization choices are different lines and must never merge.
+     */
+    val lineKey: String
+        get() = lineKey(productId, skuId, customizationOptionIds, remarkValue)
+
+    /** Sorted, with each choice repeated once per unit, so order of picking does not matter. */
+    val customizationOptionIds: List<Int>
+        get() {
+            val ids = ArrayList<Int>()
+            for (c in customizationList) {
+                ids.addAll(c.repeatedOptionIds)
+            }
+            ids.sort()
+            return ids
+        }
+
+    /**
+     * The chosen options in the shape the order request carries them: grouped by
+     * customization, one entry per option carrying how many units were chosen.
+     */
+    val customizationRequests: List<OrderCustomizationGroupRequest>
+        get() {
+            val grouped = LinkedHashMap<Int, MutableList<SelectedCustomization>>()
+            for (c in customizationList) {
+                grouped.getOrPut(c.customizationId) { ArrayList() }.add(c)
+            }
+            val result = ArrayList<OrderCustomizationGroupRequest>()
+            for (groupId in grouped.keys.sorted()) {
+                val choices = grouped[groupId] ?: continue
+                choices.sortBy { it.optionId }
+                val options = choices.map {
+                    OrderCustomizationRequest(it.optionId, maxOf(1, it.quantity))
+                }
+                result.add(OrderCustomizationGroupRequest(groupId, options))
+            }
+            return result
+        }
+
+    /** Display-only estimate of the per-unit customization surcharge. */
+    val unitSurcharge: Double
+        get() {
+            var total = 0.0
+            for (c in customizationList) {
+                total += c.price * maxOf(1, c.quantity)
+            }
+            return total
+        }
+
+    /** Unit price including the estimated customization surcharge. */
+    val unitPrice: Double get() = price + unitSurcharge
+
+    val lineTotal: Double get() = unitPrice * quantity
+
+    /** One line per group, e.g. "Sugar: Less Sugar x2 • Milk: Oat". */
+    val customizationSummary: String
+        get() {
+            if (customizationList.isEmpty()) return ""
+            val grouped = LinkedHashMap<Int, MutableList<SelectedCustomization>>()
+            for (c in customizationList) {
+                grouped.getOrPut(c.customizationId) { ArrayList() }.add(c)
+            }
+            val sb = StringBuilder()
+            for (groupId in grouped.keys.sorted()) {
+                val choices = grouped[groupId] ?: continue
+                choices.sortBy { it.optionId }
+                for (c in choices) {
+                    if (sb.isNotEmpty()) sb.append(" • ")
+                    if (c.customizationName.isNotEmpty()) {
+                        sb.append(c.customizationName).append(": ")
+                    }
+                    sb.append(c.displayName)
+                }
+            }
+            return sb.toString()
+        }
+
+    fun addQuantity(delta: Int) {
+        quantity = maxOf(0, quantity + delta)
+    }
+
+    fun copy(): CartItem = CartItem(
+        productId,
+        productName,
+        categoryId,
+        skuId,
+        skuName,
+        price,
+        quantity,
+        customizationList,
+        remarkValue,
+    )
+
+    companion object {
+        @JvmStatic
+        fun lineKey(productId: Int, skuId: Int, optionIds: List<Int>): String =
+            lineKey(productId, skuId, optionIds, null)
+
+        /**
+         * Identity of the line. The note is part of the key: two lines of the same
+         * SKU and options with different kitchen instructions must not merge, or one
+         * instruction would silently replace the other.
+         */
+        @JvmStatic
+        fun lineKey(productId: Int, skuId: Int, optionIds: List<Int>, remark: String?): String {
+            val sorted = optionIds.sorted()
+            val sb = StringBuilder()
+            sb.append(productId).append('-').append(skuId)
+            for (id in sorted) sb.append('-').append(id)
+            val note = normalizeRemark(remark)
+            if (!note.isNullOrEmpty()) sb.append("|r:").append(note)
+            return sb.toString()
+        }
+
+        private fun normalizeRemark(value: String?): String? {
+            if (value == null) return null
+            val trimmed = value.trim()
+            return trimmed.ifEmpty { null }
+        }
+    }
+}

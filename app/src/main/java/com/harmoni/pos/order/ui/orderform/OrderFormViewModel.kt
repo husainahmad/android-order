@@ -6,6 +6,10 @@ import com.harmoni.pos.order.data.model.CartItem
 import com.harmoni.pos.order.data.model.Customer
 import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.Product
+import com.harmoni.pos.order.data.model.RecommendationCopyRequest
+import com.harmoni.pos.order.data.model.RecommendationItemRequest
+import com.harmoni.pos.order.data.model.RecommendationRequest
+import com.harmoni.pos.order.data.model.RecommendationSuggestion
 import com.harmoni.pos.order.data.model.SelectedCustomization
 import com.harmoni.pos.order.data.model.Sku
 import com.harmoni.pos.order.core.printer.ReceiptFormatter
@@ -16,12 +20,16 @@ import com.harmoni.pos.order.ui.common.loadProductCustomizations
 import com.harmoni.pos.order.domain.cart.CartLines
 import com.harmoni.pos.order.domain.usecase.CalculateCartTotalsUseCase
 import com.harmoni.pos.order.domain.usecase.LoadProductCustomizationsUseCase
+import com.harmoni.pos.order.domain.repository.RecommendationRepository
 import com.harmoni.pos.order.domain.usecase.CreateOrderUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.LinkedHashMap
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +48,7 @@ class OrderFormViewModel @Inject constructor(
     private val loadProductCustomizations: LoadProductCustomizationsUseCase,
     private val printer: ReceiptPrinter,
     private val formatter: ReceiptFormatter,
+    private val recommendationRepository: RecommendationRepository,
 ) : ViewModel() {
 
     class OrderTab(@JvmField val id: Int, @JvmField val label: String) {
@@ -50,6 +59,7 @@ class OrderFormViewModel @Inject constructor(
         @JvmField var remark: String = ""
         @JvmField var orderType: Int = 1
         @JvmField var idempotencyKey: String = UUID.randomUUID().toString()
+        @JvmField val dismissedSuggestionIds: MutableSet<Int> = HashSet()
 
         fun rotateIdempotencyKey() {
             idempotencyKey = UUID.randomUUID().toString()
@@ -109,6 +119,17 @@ class OrderFormViewModel @Inject constructor(
     private val _confirmedOrder = MutableStateFlow<Order?>(null)
     val confirmedOrderFlow: StateFlow<Order?> = _confirmedOrder.asStateFlow()
 
+    private val _bestSellerIds = MutableStateFlow<Set<Int>>(emptySet())
+    val bestSellerIdsFlow: StateFlow<Set<Int>> = _bestSellerIds.asStateFlow()
+
+    private val _suggestions = MutableStateFlow<List<RecommendationSuggestion>>(emptyList())
+    val suggestionsFlow: StateFlow<List<RecommendationSuggestion>> =
+        _suggestions.asStateFlow()
+
+    private var bestSellersLoaded = false
+    private var recommendationJob: Job? = null
+    private var recommendationGeneration = 0
+
     // --- Tab lifecycle ---
 
     fun getActiveTab(): OrderTab? = tabs[activeId]
@@ -121,6 +142,7 @@ class OrderFormViewModel @Inject constructor(
             publishActive()
             publishCart()
         }
+        scheduleRecommendations()
     }
 
     fun createNewTab(): Int {
@@ -130,6 +152,7 @@ class OrderFormViewModel @Inject constructor(
         activeId = tab.id
         _error.value = ""
         publishStructure()
+        scheduleRecommendations()
         return tab.id
     }
 
@@ -139,6 +162,7 @@ class OrderFormViewModel @Inject constructor(
             _error.value = ""
             publishActive()
             publishCart()
+            scheduleRecommendations()
         }
     }
 
@@ -154,11 +178,13 @@ class OrderFormViewModel @Inject constructor(
         if (tabs.isEmpty()) {
             activeId = -1
             publishStructure()
+            scheduleRecommendations()
             return -1
         }
         val remaining = tabs.keys.toList()
         activeId = remaining[minOf(index, remaining.size - 1)]
         publishStructure()
+        scheduleRecommendations()
         return activeId
     }
 
@@ -183,6 +209,7 @@ class OrderFormViewModel @Inject constructor(
             tab.customerRecord = null
         }
         invalidatePendingOrder(tab)
+        scheduleRecommendations()
     }
 
     /** Binds a registered customer to the order. The name travels with the id. */
@@ -192,6 +219,7 @@ class OrderFormViewModel @Inject constructor(
         tab.customerRecord = customer
         tab.customer = if (customer.nameValue.isEmpty()) customer.phoneValue else customer.nameValue
         invalidatePendingOrder(tab)
+        scheduleRecommendations()
     }
 
     /** Returns the order to a walk-in: no id, no name. */
@@ -200,6 +228,7 @@ class OrderFormViewModel @Inject constructor(
         tab.customerRecord = null
         tab.customer = ""
         invalidatePendingOrder(tab)
+        scheduleRecommendations()
     }
 
     fun getLinkedCustomer(typedName: String?): Customer? {
@@ -267,6 +296,7 @@ class OrderFormViewModel @Inject constructor(
         CartLines.add(tab.items, product, sku, customizations, quantity, remark)
         invalidatePendingOrder(tab)
         publishCart()
+        scheduleRecommendations()
     }
 
     fun increment(lineKey: String) {
@@ -274,6 +304,7 @@ class OrderFormViewModel @Inject constructor(
         CartLines.increment(tab.items, lineKey)
         invalidatePendingOrder(tab)
         publishCart()
+        scheduleRecommendations()
     }
 
     fun decrement(lineKey: String) {
@@ -281,6 +312,7 @@ class OrderFormViewModel @Inject constructor(
         CartLines.decrement(tab.items, lineKey)
         invalidatePendingOrder(tab)
         publishCart()
+        scheduleRecommendations()
     }
 
     fun removeLine(lineKey: String) {
@@ -288,6 +320,7 @@ class OrderFormViewModel @Inject constructor(
         CartLines.remove(tab.items, lineKey)
         invalidatePendingOrder(tab)
         publishCart()
+        scheduleRecommendations()
     }
 
     fun getSubtotal(): Double {
@@ -343,6 +376,129 @@ class OrderFormViewModel @Inject constructor(
             )
             _submitting.value = false
         }
+    }
+
+    // --- Recommendations & best sellers ---
+
+    fun loadBestSellersIfNeeded() {
+        if (bestSellersLoaded) return
+        bestSellersLoaded = true
+        viewModelScope.launch(Dispatchers.IO) {
+            recommendationRepository.bestSellers(20).fold(
+                onSuccess = { response ->
+                    _bestSellerIds.value = response.products.map { it.productId }.toSet()
+                },
+                onFailure = { bestSellersLoaded = false },
+            )
+        }
+    }
+
+    fun requestRecommendations() {
+        scheduleRecommendations()
+    }
+
+    private fun scheduleRecommendations() {
+        recommendationJob?.cancel()
+        val tab = getActiveTab()
+        if (tab == null || tab.items.isEmpty()) {
+            recommendationGeneration++
+            _suggestions.value = emptyList()
+            return
+        }
+        val generation = ++recommendationGeneration
+        recommendationJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(300)
+            val request = RecommendationRequest(
+                customerId = getLinkedCustomer(tab.customer)?.id,
+                orderType = null,
+                language = Locale.getDefault().language,
+                limit = 3,
+                items = tab.items.map {
+                    RecommendationItemRequest(
+                        productId = it.productId,
+                        categoryId = it.categoryId,
+                        skuId = it.skuId,
+                        quantity = it.quantity,
+                    )
+                },
+            )
+            recommendationRepository.suggestions(request).fold(
+                onSuccess = { response ->
+                    if (generation != recommendationGeneration || tab.id != activeId) {
+                        return@fold
+                    }
+                    val visible = response.suggestions
+                        .filter { it.productId !in tab.dismissedSuggestionIds }
+                    _suggestions.value = visible
+                    loadSuggestionCopy(tab, visible, generation)
+                },
+                onFailure = {
+                    if (generation == recommendationGeneration) {
+                        _suggestions.value = emptyList()
+                    }
+                },
+            )
+        }
+    }
+
+    private suspend fun loadSuggestionCopy(
+        tab: OrderTab,
+        suggestions: List<RecommendationSuggestion>,
+        generation: Int,
+    ) {
+        if (suggestions.isEmpty()) return
+        val request = RecommendationCopyRequest(
+            language = Locale.getDefault().language,
+            cartNames = tab.items.map { it.productName },
+            maxCharacters = 60,
+            candidates = suggestions.map {
+                RecommendationCopyRequest.Candidate(it.productId, it.name, it.reason)
+            },
+        )
+        recommendationRepository.copy(request).onSuccess { response ->
+            if (generation != recommendationGeneration || tab.id != activeId) {
+                return@onSuccess
+            }
+            val copies = response.copies.associateBy { it.productId }
+            _suggestions.value = _suggestions.value.map { suggestion ->
+                copies[suggestion.productId]?.let { suggestion.copy(copy = it.copy) }
+                    ?: suggestion
+            }
+        }
+    }
+
+    fun addSuggestion(suggestion: RecommendationSuggestion) {
+        val tab = getActiveTab() ?: return
+        val key = CartItem.lineKey(suggestion.productId, suggestion.skuId, emptyList(), null)
+        val existing = tab.items.firstOrNull { it.lineKey == key }
+        if (existing != null) {
+            existing.addQuantity(1)
+        } else {
+            tab.items.add(
+                CartItem(
+                    suggestion.productId,
+                    suggestion.name,
+                    suggestion.categoryId ?: 0,
+                    suggestion.skuId,
+                    suggestion.skuName.orEmpty(),
+                    suggestion.price,
+                    1,
+                    emptyList(),
+                    null,
+                ),
+            )
+        }
+        tab.dismissedSuggestionIds.add(suggestion.productId)
+        _suggestions.value = _suggestions.value.filter { it.productId != suggestion.productId }
+        invalidatePendingOrder(tab)
+        publishCart()
+        scheduleRecommendations()
+    }
+
+    fun dismissSuggestion(suggestion: RecommendationSuggestion) {
+        val tab = getActiveTab() ?: return
+        tab.dismissedSuggestionIds.add(suggestion.productId)
+        _suggestions.value = _suggestions.value.filter { it.productId != suggestion.productId }
     }
 
     /** Any order-affecting edit rotates the idempotency key and drops the stale order. */

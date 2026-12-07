@@ -20,7 +20,7 @@ class DefaultAuthRepository @Inject constructor(
         authService.login(LoginRequest(username, password))
             .awaitResult()
             .onSuccess { auth ->
-                tokenStore.setTokens(auth.getAccessToken(), auth.getRefreshToken())
+                tokenStore.setTokens(auth.accessToken, auth.refreshToken)
                 SessionManager.resetThrottle()
             }
 
@@ -28,7 +28,7 @@ class DefaultAuthRepository @Inject constructor(
         menuService.getUser(username)
             .awaitResult()
             .mapCatching { body ->
-                body.getData() ?: throw ApiException(0, "Empty user response")
+                body.data ?: throw ApiException(0, "Empty user response")
             }
             .onSuccess { user -> tokenStore.saveUser(user) }
 

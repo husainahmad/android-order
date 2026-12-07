@@ -314,4 +314,10 @@
     <string name="table_bill_invalid_discount">Enter a discount greater than zero.</string>
     <string name="table_bill_unfinished">Round %1$d is still being processed. Payment can continue.</string>
     <string name="table_bill_status_pending">Pending</string>
+    <string name="best_seller">Best Seller</string>
+    <string name="suggested_for_order">Suggested for this order</string>
+    <string name="frequently_bought">Frequently bought with this order</string>
+    <string name="customer_favorite">A favourite of this customer</string>
+    <string name="popular_today">Popular today</string>
+    <string name="dismiss">Dismiss</string>
 </resources>

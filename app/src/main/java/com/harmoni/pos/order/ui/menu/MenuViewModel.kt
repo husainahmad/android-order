@@ -117,13 +117,13 @@ class MenuViewModel @Inject constructor(
             repository.productsPage(categoryId, before, Pagination.PAGE_SIZE).fold(
                 onSuccess = { page ->
                     if (_state.value.selectedCategoryId != categoryId) return@fold
-                    nextCursor = page.getNextCursor()
+                    nextCursor = page.nextCursor
                     _state.update { current ->
                         current.copy(
                             products = if (reset) {
-                                page.getProducts()
+                                page.products
                             } else {
-                                current.products + page.getProducts()
+                                current.products + page.products
                             },
                             hasMore = page.hasMore(),
                             loadingProducts = false,

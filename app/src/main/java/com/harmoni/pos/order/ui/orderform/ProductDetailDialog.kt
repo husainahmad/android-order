@@ -157,7 +157,7 @@ private fun ProductDetailContent(
     onAdd: (Sku, List<SelectedCustomization>, Int, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val skus = product.skus.orEmpty()
+    val skus = product.skus.orEmpty().filter { it.isOrderable() }
     var selectedSku by remember { mutableStateOf<Sku?>(skus.firstOrNull()) }
     var quantity by remember { mutableIntStateOf(1) }
     var note by rememberSaveable { mutableStateOf(initialNote) }

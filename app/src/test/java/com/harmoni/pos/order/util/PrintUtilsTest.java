@@ -49,7 +49,7 @@ public class PrintUtilsTest {
                 sku(200, "Slice", 2, 12000, 24000), null);
 
         Order order = new Order();
-        set(Order.class, order, "orderNo", "ORD-1");
+        set(Order.class, order, "orderNoValue", "ORD-1");
         set(Order.class, order, "storeServiceTypesId", 1);
         set(Order.class, order, "orderDetails", Arrays.asList(drinks, food));
         return order;
@@ -57,9 +57,9 @@ public class PrintUtilsTest {
 
     private static OrderDetailCustomization customization(int skuId, String group, String option) {
         OrderDetailCustomization c = new OrderDetailCustomization();
-        set(OrderDetailCustomization.class, c, "orderDetailSkuId", skuId);
+        set(OrderDetailCustomization.class, c, "orderDetailSkuIdValue", skuId);
         set(OrderDetailCustomization.class, c, "customizationName", group);
-        set(OrderDetailCustomization.class, c, "options",
+        set(OrderDetailCustomization.class, c, "optionsValue",
                 Collections.singletonList(option(option)));
         return c;
     }
@@ -76,7 +76,7 @@ public class PrintUtilsTest {
     private static OrderDetailSku sku(int id, String name, int quantity, double price, double amount) {
         OrderDetailSku s = new OrderDetailSku();
         set(OrderDetailSku.class, s, "id", id);
-        set(OrderDetailSku.class, s, "skuName", name);
+        set(OrderDetailSku.class, s, "skuNameValue", name);
         setDouble(OrderDetailSku.class, s, "quantity", quantity);
         setDouble(OrderDetailSku.class, s, "price", price);
         setDouble(OrderDetailSku.class, s, "amount", amount);
@@ -86,12 +86,12 @@ public class PrintUtilsTest {
     private static OrderDetail detail(String product, int categoryId, String categoryName,
                                       OrderDetailSku sku, OrderDetailCustomization customization) {
         OrderDetail d = new OrderDetail();
-        set(OrderDetail.class, d, "productName", product);
+        set(OrderDetail.class, d, "productNameValue", product);
         set(OrderDetail.class, d, "categoryId", categoryId);
-        set(OrderDetail.class, d, "categoryName", categoryName);
-        set(OrderDetail.class, d, "orderDetailSkus", Collections.singletonList(sku));
+        set(OrderDetail.class, d, "categoryNameValue", categoryName);
+        set(OrderDetail.class, d, "orderDetailSkusValue", Collections.singletonList(sku));
         if (customization != null) {
-            set(OrderDetail.class, d, "customizations", Collections.singletonList(customization));
+            set(OrderDetail.class, d, "customizationsValue", Collections.singletonList(customization));
         }
         return d;
     }

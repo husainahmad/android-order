@@ -75,7 +75,7 @@ class OrdersViewModelTest {
 
         viewModel.setFilter(OrderFilter.PAID)
         assertEquals(1, viewModel.state.value.visibleOrders.size)
-        assertEquals("ORD1", viewModel.state.value.visibleOrders.first().getOrderNo())
+        assertEquals("ORD1", viewModel.state.value.visibleOrders.first().orderNo)
 
         viewModel.setFilter(OrderFilter.ALL)
         assertEquals(3, viewModel.state.value.visibleOrders.size)
@@ -109,7 +109,7 @@ class OrdersViewModelTest {
         advanceUntilIdle()
 
         assertEquals(3, viewModel.state.value.orders.size)
-        assertEquals(listOf(1, 2, 3), viewModel.state.value.orders.map { it.getId() })
+        assertEquals(listOf(1, 2, 3), viewModel.state.value.orders.map { it.id })
         assertFalse(viewModel.state.value.hasMore)
     }
 

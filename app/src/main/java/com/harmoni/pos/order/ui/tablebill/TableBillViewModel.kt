@@ -119,7 +119,7 @@ class TableBillViewModel @Inject constructor(
     fun needsPrintPermission(): Boolean = printer.needsBluetoothPermission()
 
     fun printTableReceipt(onResult: (Boolean, String?) -> Unit) {
-        val paymentName = _state.value.orders.firstOrNull { it.isPaid() }?.getPaymentName()
+        val paymentName = _state.value.orders.firstOrNull { it.isPaid() }?.paymentName
             ?: PaymentMethods.PAYMENT_UNPAID
         val text = formatter.tableReceipt(
             table = _state.value.table?.name,

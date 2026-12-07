@@ -19,7 +19,7 @@ The device address is entered manually and stored in `device_prefs`; it can be s
 
 ## Tech stack
 
-- Kotlin + Java sources targeting Java 17; Android Gradle Plugin 8.5.0 (build with JDK 17).
+- Kotlin app sources (plus Java unit tests) targeting Java 17; Android Gradle Plugin 8.5.0 (build with JDK 17).
 - `compileSdk` / `targetSdk` 34, `minSdk` 26, landscape, edge-to-edge UI.
 - Gradle Kotlin DSL: root `build.gradle.kts`, `app/build.gradle.kts`, version catalog in `gradle/libs.versions.toml`.
 - Jetpack Compose (Material 3) UI with an MVVM presentation layer.
@@ -31,9 +31,9 @@ The device address is entered manually and stored in `device_prefs`; it can be s
 
 ```text
 app/src/main/java/com/harmoni/pos/order/
-├── PosApplication.java              # initialises Token/Config/Printer managers
-├── MainActivity.java                # host activity, Bluetooth permission + Compose root
-├── LocalizedActivity.java           # in-app English/Indonesian locale handling
+├── PosApplication.kt                # initialises Token/Config/Printer managers
+├── MainActivity.kt                  # host activity, Bluetooth permission + Compose root
+├── LocalizedActivity.kt             # in-app English/Indonesian locale handling
 ├── data/model/                      # API request/response and cart models
 ├── data/remote/                     # ApiClient, ConfigManager, TokenManager, SessionManager,
 │                                    # AuthService, MenuService, OrderService, CustomerService
@@ -57,11 +57,11 @@ app/src/main/java/com/harmoni/pos/order/
 ├── ui/payment/                      # Compose payment dialog + PaymentViewModel
 ├── ui/reports/                      # Compose daily/sales report dialogs
 ├── ui/settings/                     # Compose settings dialog + SettingsViewModel
-├── print/PrinterManager.java        # network/Bluetooth/USB printing
+├── print/PrinterManager.kt          # network/Bluetooth/USB printing
 └── util/                            # currency, time, receipts, language, cache helpers
 ```
 
-Navigation starts on the `login` Compose destination and moves to `order_pager` only when the configured device mode is `QUICK_ORDER`; other modes are routed to `unsupported_mode`. The order workspace (Orders tab plus one tab per open order) is rendered entirely in Compose by `ui/orderpager/OrderPagerScreen.kt`.
+Navigation starts on the `login` Compose destination: `QUICK_ORDER` moves to `order_pager`, `TABLE_ORDER` moves to the table-selection flow, and other modes are routed to `unsupported_mode`. The order workspace (Orders tab plus one tab per open order) is rendered entirely in Compose by `ui/orderpager/OrderPagerScreen.kt`.
 
 ## Error handling
 
@@ -93,16 +93,16 @@ All Retrofit services are created by `ApiClient` and share one base URL from `Co
 
 | Service | Source | Endpoints |
 | --- | --- | --- |
-| Auth | `data/remote/AuthService.java`, `TokenManager.java` | `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh-token` |
-| Menu | `data/remote/MenuService.java` | `GET /api/v1/category/tier`, `GET /api/v1/product/category/{id}/price[/page]`, `GET /api/v1/product/{id}/customization`, `GET /api/v1/user/{username}`, `GET /api/v1/devices/configuration?address={address}` |
-| Table | `data/remote/TableService.java` | `GET /api/v1/floor/store/{storeId}`, `GET /api/v1/table/store/{storeId}`, `GET /api/v1/table/{id}`, `POST /api/v1/table/{id}/status`, `PUT /api/v1/table/layout` |
-| Order | `data/remote/OrderService.java` | `GET /api/v1/order[/page]`, `POST /api/v1/order`, `PUT /api/v1/order`, `PUT /api/v1/order/{id}/void`, `GET /api/v1/reports/{settlement,sales,daily,order-volume}` |
-| Table merge | `data/remote/OrderService.java` | `POST /api/v1/order/table/merge`, `POST /api/v1/order/table/unmerge`, `GET /api/v1/order/table/merges` |
-| Customer | `data/remote/CustomerService.java` | `GET /api/v1/customers`, `POST /api/v1/customers` |
+| Auth | `data/remote/AuthService.kt`, `TokenManager.kt` | `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh-token` |
+| Menu | `data/remote/MenuService.kt` | `GET /api/v1/category/tier`, `GET /api/v1/product/category/{id}/price[/page]`, `GET /api/v1/product/{id}/customization`, `GET /api/v1/user/{username}`, `GET /api/v1/devices/configuration?address={address}` |
+| Table | `data/remote/TableService.kt` | `GET /api/v1/floor/store/{storeId}`, `GET /api/v1/table/store/{storeId}`, `GET /api/v1/table/{id}`, `POST /api/v1/table/{id}/status`, `PUT /api/v1/table/layout` |
+| Order | `data/remote/OrderService.kt` | `GET /api/v1/order[/page]`, `POST /api/v1/order`, `PUT /api/v1/order`, `PUT /api/v1/order/{id}/void`, `GET /api/v1/reports/{settlement,sales,daily,order-volume}` |
+| Table merge | `data/remote/OrderService.kt` | `POST /api/v1/order/table/merge`, `POST /api/v1/order/table/unmerge`, `GET /api/v1/order/table/merges` |
+| Customer | `data/remote/CustomerService.kt` | `GET /api/v1/customers`, `POST /api/v1/customers` |
 
 `Authorization: Bearer <accessToken>` is added to every non-auth request. Auth endpoints are excluded from the token interceptor and from session-expiry logout handling.
 
-The device configuration response returns the mode-specific fields plus `deviceMode`. The app uses `deviceMode` to allow only `QUICK_ORDER` devices into the POS; `CASHIER_POS`, `TABLE_ORDER`, and `SELF_ORDER_KIOSK` are blocked with an unsupported-mode screen. When `deviceMode` is absent, the app infers it from the configuration shape for backward compatibility.
+The device configuration response returns the mode-specific fields plus `deviceMode`. The app routes `QUICK_ORDER` devices to the order workspace and `TABLE_ORDER` devices to the table-selection flow; `CASHIER_POS` and `SELF_ORDER_KIOSK` are blocked with an unsupported-mode screen. When `deviceMode` is absent, the app infers it from the configuration shape for backward compatibility.
 
 ## Local state
 

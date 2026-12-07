@@ -129,11 +129,11 @@ public class CustomizationSelectionTest {
                                               boolean allowQuantity, int min, int max,
                                               CustomizationOption... options) {
         ProductCustomization group = new ProductCustomization();
-        set(ProductCustomization.class, group, "customizationId", customizationId);
-        set(ProductCustomization.class, group, "name", "Group" + customizationId);
-        set(ProductCustomization.class, group, "selectionType", selectionType);
-        set(ProductCustomization.class, group, "allowQuantity", allowQuantity);
-        set(ProductCustomization.class, group, "required", min > 0);
+        set(ProductCustomization.class, group, "customizationIdValue", customizationId);
+        set(ProductCustomization.class, group, "nameValue", "Group" + customizationId);
+        set(ProductCustomization.class, group, "selectionTypeValue", selectionType);
+        set(ProductCustomization.class, group, "allowQuantityValue", allowQuantity);
+        set(ProductCustomization.class, group, "requiredValue", min > 0);
         set(ProductCustomization.class, group, "minSelection", min);
         set(ProductCustomization.class, group, "maxSelection", max);
         set(ProductCustomization.class, group, "options", Arrays.asList(options));
@@ -142,10 +142,10 @@ public class CustomizationSelectionTest {
 
     private static CustomizationOption option(int id, String name, double price) {
         CustomizationOption option = new CustomizationOption();
-        set(CustomizationOption.class, option, "id", id);
-        set(CustomizationOption.class, option, "name", name);
+        set(CustomizationOption.class, option, "idValue", id);
+        set(CustomizationOption.class, option, "nameValue", name);
         CustomizationOptionTierPrice tier = new CustomizationOptionTierPrice();
-        set(CustomizationOptionTierPrice.class, tier, "price", price);
+        set(CustomizationOptionTierPrice.class, tier, "priceRaw", price);
         set(CustomizationOption.class, option, "tierPrices", Collections.singletonList(tier));
         return option;
     }

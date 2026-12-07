@@ -70,7 +70,7 @@ class DeviceAddressDialogFragment : DialogFragment() {
                 }
             }
         }
-        return DialogFrame.wrap(inflater.context, composeView)
+        return DialogFrame.wrap(inflater.context, composeView) ?: composeView
     }
 
     override fun onStart() {

@@ -16,21 +16,21 @@ class DefaultTableRepository @Inject constructor(
         tableService.floorsByStore(storeId)
             .awaitResult()
             .mapCatching { body ->
-                body.getData() ?: throw ApiException(0, "Empty floors response")
+                body.data ?: throw ApiException(0, "Empty floors response")
             }
 
     override suspend fun loadTables(storeId: Int): Result<List<DiningTable>> =
         tableService.tablesByStore(storeId)
             .awaitResult()
             .mapCatching { body ->
-                body.getData() ?: throw ApiException(0, "Empty tables response")
+                body.data ?: throw ApiException(0, "Empty tables response")
             }
 
     override suspend fun loadTable(tableId: Int): Result<DiningTable> =
         tableService.table(tableId)
             .awaitResult()
             .mapCatching { body ->
-                body.getData() ?: throw ApiException(0, "Empty table response")
+                body.data ?: throw ApiException(0, "Empty table response")
             }
 
     override suspend fun updateTableStatus(
@@ -45,7 +45,7 @@ class DefaultTableRepository @Inject constructor(
         )
             .awaitResult()
             .mapCatching { body ->
-                body.getData() ?: throw ApiException(0, "Empty table response")
+                body.data ?: throw ApiException(0, "Empty table response")
             }
 
     override suspend fun updateTableLayouts(layouts: List<TableLayoutRequest>): Result<Unit> =

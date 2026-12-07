@@ -63,7 +63,7 @@ class AndroidReceiptFormatter @Inject constructor() : ReceiptFormatter {
         append("\nTotal Orders : ").append(settlement.totalOrders)
         append("\nTotal Sales : ").append(CurrencyUtils.formatRp2(settlement.totalSales))
         append("\nTotal Discounts : ")
-            .append(CurrencyUtils.formatRp2(settlement.getTotalDiscounts()))
+            .append(CurrencyUtils.formatRp2(settlement.totalDiscounts))
         append("\nTotal Tax : ").append(CurrencyUtils.formatRp2(settlement.totalTax))
         append("\nTotal Net Sales : ")
             .append(CurrencyUtils.formatRp2(settlement.totalNetSales))

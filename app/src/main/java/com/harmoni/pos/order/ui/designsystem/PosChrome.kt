@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +64,35 @@ fun PosBrandMark(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Black,
             color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+fun PosTopAppBar(
+    username: String,
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier,
+    startContent: @Composable RowScope.() -> Unit = {},
+    content: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PosBrandMark(
+            modifier = Modifier.padding(start = 12.dp, end = 10.dp),
+        )
+        startContent()
+        content()
+        TextButton(onClick = onLogout) {
+            Text(stringResource(R.string.logout))
+        }
+        PosUserAvatar(
+            username = username,
+            modifier = Modifier.padding(start = 4.dp, end = 14.dp),
         )
     }
 }

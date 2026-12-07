@@ -37,11 +37,11 @@ public class ModelHelpersTest {
 
         OrderDetailCustomization group = new OrderDetailCustomization();
         set(OrderDetailCustomization.class, group, "customizationName", "Sugar");
-        set(OrderDetailCustomization.class, group, "options", Collections.singletonList(option));
+        set(OrderDetailCustomization.class, group, "optionsValue", Collections.singletonList(option));
 
         OrderDetail detail = new OrderDetail();
-        set(OrderDetail.class, detail, "productName", "Kopi");
-        set(OrderDetail.class, detail, "customizations", Collections.singletonList(group));
+        set(OrderDetail.class, detail, "productNameValue", "Kopi");
+        set(OrderDetail.class, detail, "customizationsValue", Collections.singletonList(group));
 
         Order order = new Order();
         set(Order.class, order, "orderDetails", Collections.singletonList(detail));
@@ -53,8 +53,8 @@ public class ModelHelpersTest {
     private static Customer customer(long id, String name, String phone) {
         Customer c = new Customer();
         set(Customer.class, c, "id", id);
-        set(Customer.class, c, "name", name);
-        set(Customer.class, c, "phone", phone);
+        set(Customer.class, c, "nameRaw", name);
+        set(Customer.class, c, "phoneRaw", phone);
         return c;
     }
 

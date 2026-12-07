@@ -18,7 +18,7 @@ class DefaultDeviceRepository @Inject constructor(
             .awaitResult()
             .fold(
                 onSuccess = { body ->
-                    val configuration = body.getData()
+                    val configuration = body.data
                         ?: return@fold DeviceValidation.Failure(null, "", false)
                     val mode = configuration.resolveMode()
                     when (mode) {
@@ -28,7 +28,7 @@ class DefaultDeviceRepository @Inject constructor(
                         }
                         DeviceConfiguration.MODE_TABLE_ORDER -> {
                             deviceStore.saveMode(mode)
-                            DeviceValidation.TableOrder(configuration.getTableIds())
+                            DeviceValidation.TableOrder(configuration.tableIds)
                         }
                         else -> DeviceValidation.Unsupported(mode)
                     }

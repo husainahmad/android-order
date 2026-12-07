@@ -110,12 +110,12 @@ fun SettlementDialogContent(
                     ) {
                         KpiCard(
                             label = stringResource(R.string.total_orders),
-                            value = settlement.getTotalOrders().toString(),
+                            value = settlement.totalOrders.toString(),
                             modifier = Modifier.weight(1f),
                         )
                         KpiCard(
                             label = stringResource(R.string.total_sales),
-                            value = CurrencyUtils.formatRp(settlement.getTotalSales()),
+                            value = CurrencyUtils.formatRp(settlement.totalSales),
                             valueColor = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.weight(1f),
                         )
@@ -146,7 +146,7 @@ fun SettlementDialogContent(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = CurrencyUtils.formatRp(settlement.getTotalNetSales()),
+                                text = CurrencyUtils.formatRp(settlement.totalNetSales),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Black,
                                 color = MaterialTheme.colorScheme.primary,
@@ -155,13 +155,13 @@ fun SettlementDialogContent(
                     }
 
                     PaymentBreakdownCard(
-                        breakdown = settlement.getPaymentBreakdown(),
+                        breakdown = settlement.paymentBreakdown,
                         modifier = Modifier.padding(top = 12.dp),
                     )
 
                     TotalsCard(
-                        discount = settlement.getTotalDiscounts(),
-                        tax = settlement.getTotalTax(),
+                        discount = settlement.totalDiscounts,
+                        tax = settlement.totalTax,
                         modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
                     )
                 }

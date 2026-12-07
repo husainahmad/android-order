@@ -23,7 +23,7 @@ import com.harmoni.pos.order.data.model.PaymentMethods
 @Composable
 fun OrderPaymentBadge(order: Order, modifier: Modifier = Modifier) {
     val palette = ordersPalette()
-    val method = order.getPaymentName()
+    val method = order.paymentName
     val unpaid = PaymentMethods.PAYMENT_UNPAID.equals(method, ignoreCase = true)
     val label = when {
         unpaid -> stringResource(R.string.payment_unpaid)
@@ -51,7 +51,7 @@ fun OrderStatusBadge(order: Order, modifier: Modifier = Modifier) {
         else -> MaterialTheme.colorScheme.onSurfaceVariant to palette.badgeBg
     }
     Badge(
-        text = order.getStatus(),
+        text = order.status,
         textColor = colors.first,
         background = colors.second,
         modifier = modifier,

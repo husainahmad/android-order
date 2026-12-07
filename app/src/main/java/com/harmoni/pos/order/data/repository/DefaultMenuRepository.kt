@@ -55,7 +55,7 @@ class DefaultMenuRepository @Inject constructor(
                 ?: return@withLock Result.failure(
                     result.exceptionOrNull() ?: ApiException(0, "Empty categories response"),
                 )
-            val data = body.getData()
+            val data = body.data
                 ?: return@withLock Result.failure(ApiException(0, "Empty categories response"))
             memoryCategories = data
             withContext(Dispatchers.IO) { JsonCache.writeCategories(context, data) }
@@ -77,12 +77,12 @@ class DefaultMenuRepository @Inject constructor(
             ?: return@withLock Result.failure(
                 result.exceptionOrNull() ?: ApiException(0, "Empty product page response"),
             )
-        val page = body.getData()
+        val page = body.data
             ?: return@withLock Result.failure(ApiException(0, "Empty product page response"))
 
         if (firstPage) {
             memoryProductPages[categoryId] = page
-            val products = page.getProducts()
+            val products = page.products
             withContext(Dispatchers.IO) {
                 JsonCache.writeProducts(context, categoryId, products)
             }
@@ -98,7 +98,7 @@ class DefaultMenuRepository @Inject constructor(
             ?: return Result.failure(
                 result.exceptionOrNull() ?: ApiException(0, "Empty customization response"),
             )
-        val data = body.getData()
+        val data = body.data
             ?: return Result.failure(ApiException(0, "Empty customization response"))
         return Result.success(data)
     }

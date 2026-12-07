@@ -315,4 +315,10 @@
     <string name="table_bill_invalid_discount">Masukkan diskon lebih dari nol.</string>
     <string name="table_bill_unfinished">Ronde %1$d masih diproses. Pembayaran tetap bisa dilanjutkan.</string>
     <string name="table_bill_status_pending">Menunggu</string>
+    <string name="best_seller">Terlaris</string>
+    <string name="suggested_for_order">Saran untuk pesanan ini</string>
+    <string name="frequently_bought">Sering dibeli bersama pesanan ini</string>
+    <string name="customer_favorite">Favorit pelanggan ini</string>
+    <string name="popular_today">Populer hari ini</string>
+    <string name="dismiss">Tutup</string>
 </resources>
