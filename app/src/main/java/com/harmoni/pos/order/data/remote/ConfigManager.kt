@@ -20,7 +20,7 @@ object ConfigManager {
 
     // 10.0.2.2 is the Android emulator's alias for the host machine's loopback.
     // On a physical device this must be changed in Settings to the server's LAN IP.
-    private const val DEFAULT_HOST = "10.0.2.2"
+    private const val DEFAULT_HOST = "192.168.1.7"
     const val DEFAULT_PORT = 8080
     private const val DEFAULT_USE_HTTPS = false // true in production once TLS is ready
 
