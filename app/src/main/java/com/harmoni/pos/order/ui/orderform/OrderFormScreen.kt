@@ -1436,9 +1436,9 @@ private fun CartRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (item.customizationSummary.isNotEmpty()) {
+                if (item.optionsSummary.isNotEmpty()) {
                     Text(
-                        text = item.customizationSummary,
+                        text = item.optionsSummary,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

@@ -2,13 +2,15 @@ package com.harmoni.pos.order.domain.cart
 
 import com.harmoni.pos.order.data.model.CartItem
 import com.harmoni.pos.order.data.model.Product
+import com.harmoni.pos.order.data.model.SelectedComboComponent
 import com.harmoni.pos.order.data.model.SelectedCustomization
 import com.harmoni.pos.order.data.model.Sku
+import com.harmoni.pos.order.data.model.comboKeys
 
 /**
  * Shared cart-line mutations used by the quick-order and table-order workspaces.
- * Merging is keyed by product + SKU + customization options + kitchen note so two
- * lines with different instructions never collapse into one.
+ * Merging is keyed by product + SKU + customization options + combo components +
+ * kitchen note so two lines with different instructions never collapse into one.
  */
 object CartLines {
 
@@ -20,11 +22,23 @@ object CartLines {
         quantity: Int,
         remark: String?,
     ) {
+        add(items, product, sku, customizations, emptyList(), quantity, remark)
+    }
+
+    fun add(
+        items: MutableList<CartItem>,
+        product: Product,
+        sku: Sku,
+        customizations: List<SelectedCustomization>,
+        comboSelections: List<SelectedComboComponent>,
+        quantity: Int,
+        remark: String?,
+    ) {
         val qty = maxOf(1, quantity)
         val note = normalizeRemark(remark)
         val optionIds = ArrayList<Int>()
         customizations.forEach { optionIds.addAll(it.repeatedOptionIds) }
-        val key = CartItem.lineKey(product.id, sku.id, optionIds, note)
+        val key = CartItem.lineKey(product.id, sku.id, optionIds, note, comboSelections.comboKeys)
         val existing = items.firstOrNull { key == it.lineKey }
         if (existing != null) {
             existing.addQuantity(qty)
@@ -40,6 +54,7 @@ object CartLines {
                 sku.price,
                 qty,
                 customizations,
+                comboSelections,
                 note,
             ),
         )

@@ -308,7 +308,7 @@ private fun OrderFormPage(
                 manager = activity?.supportFragmentManager,
                 product = product,
                 loadCustomizations = viewModel::loadCustomizations,
-                onAdd = { p, s, c, q, n -> viewModel.addToCart(p, s, c, q, n) },
+                onAdd = { p, s, c, combo, q, n -> viewModel.addToCart(p, s, c, combo, q, n) },
             )
         },
         onCustomerClick = {

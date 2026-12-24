@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.OrderCustomizationLine
+import com.harmoni.pos.order.data.model.OrderDetailComboSelection
 import com.harmoni.pos.order.data.model.OrderDetailSku
 import com.harmoni.pos.order.data.model.PaymentMethods
 import com.harmoni.pos.order.ui.common.OrderStatusBadge
@@ -349,6 +350,7 @@ private fun OrderItemsList(order: Order) {
                 is DetailRow.ProductHeader -> ProductHeaderRow(row)
                 is DetailRow.SkuLine -> SkuLineRow(row.sku)
                 is DetailRow.CustomLine -> CustomLineRow(row.line)
+                is DetailRow.ComboLine -> ComboLineRow(row.selection)
             }
         }
     }
@@ -435,6 +437,36 @@ private fun CustomLineRow(line: OrderCustomizationLine) {
         Text(
             text = if (line.amount > 0) {
                 "+" + CurrencyUtils.formatRp(line.amount)
+            } else {
+                ""
+            },
+            modifier = Modifier.width(110.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.End,
+        )
+    }
+}
+
+@Composable
+private fun ComboLineRow(selection: OrderDetailComboSelection) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 28.dp, top = 2.dp, end = 16.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = selection.groupedDisplayName,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = if (selection.extraChargeValue > 0) {
+                "+" + CurrencyUtils.formatRp(selection.extraChargeValue)
             } else {
                 ""
             },
@@ -579,6 +611,7 @@ private sealed interface DetailRow {
     data class ProductHeader(val name: String, val note: String) : DetailRow
     data class SkuLine(val sku: OrderDetailSku) : DetailRow
     data class CustomLine(val line: OrderCustomizationLine) : DetailRow
+    data class ComboLine(val selection: OrderDetailComboSelection) : DetailRow
 }
 
 private fun detailRows(order: Order): List<DetailRow> {
@@ -588,8 +621,11 @@ private fun detailRows(order: Order): List<DetailRow> {
         detail.orderDetailSkus.filterNotNull().forEach { sku ->
             rows.add(DetailRow.SkuLine(sku))
             detail.getCustomizationsForSku(sku).forEach { rows.add(DetailRow.CustomLine(it)) }
+            detail.getComboSelectionsForSku(sku)
+                .forEach { rows.add(DetailRow.ComboLine(it)) }
         }
         detail.unattachedCustomizations.forEach { rows.add(DetailRow.CustomLine(it)) }
+        detail.unattachedComboSelections.forEach { rows.add(DetailRow.ComboLine(it)) }
     }
     return rows
 }

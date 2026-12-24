@@ -37,6 +37,8 @@ class OrderDetail : Serializable {
     private var orderDetailSkusValue: List<OrderDetailSku>? = null
     @SerializedName("customizations")
     private var customizationsValue: List<OrderDetailCustomization>? = null
+    @SerializedName("comboSelections")
+    private var comboSelectionsValue: List<OrderDetailComboSelection>? = null
 
     val productName: String get() = productNameValue ?: ""
     val categoryName: String get() = categoryNameValue ?: ""
@@ -44,6 +46,8 @@ class OrderDetail : Serializable {
     val orderDetailSkus: List<OrderDetailSku> get() = orderDetailSkusValue ?: emptyList()
     val customizations: List<OrderDetailCustomization>
         get() = customizationsValue ?: emptyList()
+    val comboSelections: List<OrderDetailComboSelection>
+        get() = comboSelectionsValue ?: emptyList()
 
     /** Every chosen option on the line, flattened out of its group. */
     val allCustomizations: List<OrderCustomizationLine>
@@ -64,7 +68,46 @@ class OrderDetail : Serializable {
     val unattachedCustomizations: List<OrderCustomizationLine>
         get() = linesFor(customizations.filter { it.orderDetailSkuId == null })
 
-    fun hasCustomizations(): Boolean = allCustomizations.isNotEmpty()
+    fun hasCustomizations(): Boolean =
+        allCustomizations.isNotEmpty() || comboSelections.isNotEmpty()
+
+    /** Combo components chosen on one SKU line. */
+    fun getComboSelectionsForSku(sku: OrderDetailSku?): List<OrderDetailComboSelection> {
+        if (sku == null) return emptyList()
+        val key = sku.customizationKey ?: return emptyList()
+        return comboSelections.filter { it.orderDetailSkuId != null && it.orderDetailSkuId == key }
+    }
+
+    /** Combo components that could not be tied to a line. */
+    val unattachedComboSelections: List<OrderDetailComboSelection>
+        get() = comboSelections.filter { it.orderDetailSkuId == null }
+
+    /** One line per combo group, e.g. "Side: French Fries x1 • Drink: Cola". */
+    val groupedComboNames: String
+        get() {
+            val grouped = LinkedHashMap<Int, MutableList<OrderDetailComboSelection>>()
+            for (selection in comboSelections) {
+                val key = selection.groupId ?: 0
+                grouped.getOrPut(key) { ArrayList() }.add(selection)
+            }
+            val sb = StringBuilder()
+            for (groupId in grouped.keys.sorted()) {
+                val choices = grouped[groupId] ?: continue
+                val groupName = choices.first().groupName
+                val names = choices.sortedBy { it.componentSkuId ?: 0 }
+                    .joinToString(", ") { it.displayName }
+                if (sb.isNotEmpty()) sb.append(" • ")
+                if (groupName.isNotEmpty()) sb.append(groupName).append(": ")
+                sb.append(names)
+            }
+            return sb.toString()
+        }
+
+    /** All customization and combo choices, for compact line summaries. */
+    val groupedOptionNames: String
+        get() = listOf(groupedCustomizationNames, groupedComboNames)
+            .filter { it.isNotEmpty() }
+            .joinToString(" • ")
 
     /** One line per group, e.g. "Sugar: Less • Milk: Oat". */
     val groupedCustomizationNames: String

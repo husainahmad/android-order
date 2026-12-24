@@ -5,11 +5,15 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -34,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.DialogFragment
 import com.harmoni.pos.order.R
 import com.harmoni.pos.order.core.storage.DeviceStore
+import com.harmoni.pos.order.data.remote.ConfigManager
 import com.harmoni.pos.order.ui.theme.KopiHarmoniTheme
 import com.harmoni.pos.order.util.DialogFrame
 import dagger.hilt.android.AndroidEntryPoint
@@ -65,7 +70,9 @@ class DeviceAddressDialogFragment : DialogFragment() {
                 KopiHarmoniTheme {
                     DeviceAddressDialogBody(
                         initialAddress = deviceStore.address(),
-                        onSave = { address -> saveAddress(address) },
+                        initialServerHost = ConfigManager.getHost(),
+                        initialServerPort = ConfigManager.getPort().toString(),
+                        onSave = { address, host, port -> saveAll(address, host, port) },
                     )
                 }
             }
@@ -84,11 +91,14 @@ class DeviceAddressDialogFragment : DialogFragment() {
         dialog?.setCanceledOnTouchOutside(true)
     }
 
-    private fun saveAddress(value: String) {
-        val address = value.trim()
-        if (address.isEmpty()) return
-        deviceStore.saveAddress(address)
+    private fun saveAll(address: String, host: String, port: String) {
+        val cleanAddress = address.trim()
+        val cleanHost = host.trim()
+        if (cleanAddress.isEmpty() || cleanHost.isEmpty()) return
+        deviceStore.saveAddress(cleanAddress)
         deviceStore.clearMode()
+        val portInt = port.toIntOrNull()?.takeIf { it in 1..65535 } ?: ConfigManager.DEFAULT_PORT
+        ConfigManager.save(cleanHost, portInt)
         parentFragmentManager.setFragmentResult(REQUEST_KEY, Bundle())
         dismiss()
     }
@@ -97,23 +107,33 @@ class DeviceAddressDialogFragment : DialogFragment() {
 @Composable
 fun DeviceAddressDialogBody(
     initialAddress: String,
-    onSave: (String) -> Unit,
+    initialServerHost: String,
+    initialServerPort: String,
+    onSave: (address: String, serverHost: String, serverPort: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var address by remember(initialAddress) { mutableStateOf(initialAddress) }
-    var showError by remember { mutableStateOf(false) }
+    var serverHost by remember(initialServerHost) { mutableStateOf(initialServerHost) }
+    var serverPort by remember(initialServerPort) { mutableStateOf(initialServerPort) }
+    var showAddressError by remember { mutableStateOf(false) }
+    var showHostError by remember { mutableStateOf(false) }
 
     fun save() {
         if (address.isBlank()) {
-            showError = true
+            showAddressError = true
             return
         }
-        onSave(address.trim())
+        if (serverHost.isBlank()) {
+            showHostError = true
+            return
+        }
+        onSave(address.trim(), serverHost.trim(), serverPort.trim())
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
     ) {
         Text(
@@ -131,15 +151,15 @@ fun DeviceAddressDialogBody(
             value = address,
             onValueChange = { value ->
                 address = value
-                showError = false
+                showAddressError = false
             },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 16.dp),
             label = { Text(stringResource(R.string.device_address_hint)) },
             singleLine = true,
-            isError = showError,
-            supportingText = if (showError) {
+            isError = showAddressError,
+            supportingText = if (showAddressError) {
                 { Text(stringResource(R.string.device_address_required)) }
             } else {
                 null
@@ -158,18 +178,64 @@ fun DeviceAddressDialogBody(
             },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Text,
-                imeAction = ImeAction.Done,
+                imeAction = ImeAction.Next,
                 autoCorrectEnabled = false,
             ),
-            keyboardActions = KeyboardActions(onDone = { save() }),
         )
+        Text(
+            text = stringResource(R.string.server),
+            modifier = Modifier.padding(top = 16.dp),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+        ) {
+            OutlinedTextField(
+                value = serverHost,
+                onValueChange = { value ->
+                    serverHost = value
+                    showHostError = false
+                },
+                modifier = Modifier.weight(1f),
+                label = { Text(stringResource(R.string.server_host)) },
+                singleLine = true,
+                isError = showHostError,
+                supportingText = if (showHostError) {
+                    { Text(stringResource(R.string.server_host_required)) }
+                } else {
+                    null
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Next,
+                    autoCorrectEnabled = false,
+                ),
+            )
+            OutlinedTextField(
+                value = serverPort,
+                onValueChange = { value -> serverPort = value.filter(Char::isDigit) },
+                modifier = Modifier
+                    .width(120.dp)
+                    .padding(start = 8.dp),
+                label = { Text(stringResource(R.string.server_port, ConfigManager.DEFAULT_PORT)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { save() }),
+            )
+        }
         Button(
             onClick = { save() },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
-                .padding(top = 16.dp),
-            enabled = address.isNotBlank(),
+                .padding(top = 16.dp)
+                .height(48.dp),
+            enabled = address.isNotBlank() && serverHost.isNotBlank(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
             ),
@@ -185,7 +251,9 @@ private fun DeviceAddressDialogBodyPreview() {
     KopiHarmoniTheme(darkTheme = false) {
         DeviceAddressDialogBody(
             initialAddress = "TABLET-01",
-            onSave = {},
+            initialServerHost = "10.0.2.2",
+            initialServerPort = "8080",
+            onSave = { _, _, _ -> },
         )
     }
 }

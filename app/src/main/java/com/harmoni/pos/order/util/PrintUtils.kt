@@ -5,6 +5,7 @@ import com.harmoni.pos.order.PosApplication
 import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.OrderCustomizationLine
 import com.harmoni.pos.order.data.model.OrderDetail
+import com.harmoni.pos.order.data.model.OrderDetailComboSelection
 import com.harmoni.pos.order.data.model.OrderDetailSku
 import java.util.LinkedHashMap
 import java.util.Locale
@@ -149,9 +150,15 @@ object PrintUtils {
                 for (line in detail.getCustomizationsForSku(sku)) {
                     appendCustomizationLine(sb, line, true)
                 }
+                for (combo in detail.getComboSelectionsForSku(sku)) {
+                    appendComboLine(sb, combo, true)
+                }
             }
             for (line in detail.unattachedCustomizations) {
                 appendCustomizationLine(sb, line, true)
+            }
+            for (combo in detail.unattachedComboSelections) {
+                appendComboLine(sb, combo, true)
             }
         }
     }
@@ -200,9 +207,15 @@ object PrintUtils {
                     for (line in detail.getCustomizationsForSku(sku)) {
                         appendCustomizationLine(sb, line, false)
                     }
+                    for (combo in detail.getComboSelectionsForSku(sku)) {
+                        appendComboLine(sb, combo, false)
+                    }
                 }
                 for (line in detail.unattachedCustomizations) {
                     appendCustomizationLine(sb, line, false)
+                }
+                for (combo in detail.unattachedComboSelections) {
+                    appendComboLine(sb, combo, false)
                 }
             }
             sb.append(divider()).append('\n')
@@ -281,6 +294,25 @@ object PrintUtils {
         val text = indent + line.groupedDisplayName
         if (showPrice && line.amount > 0) {
             val right = "+" + plainCurrency(line.amount)
+            val leftWidth = WIDTH - right.length - 1
+            if (text.length <= leftWidth) {
+                sb.append(padRight(text, leftWidth)).append(' ').append(right).append('\n')
+                return
+            }
+        }
+        appendWrappedLine(sb, text)
+    }
+
+    /** One combo component under its group, e.g. "    - Side: French Fries x2  +Rp5.000". */
+    private fun appendComboLine(
+        sb: StringBuilder,
+        selection: OrderDetailComboSelection,
+        showPrice: Boolean,
+    ) {
+        val indent = "    - "
+        val text = indent + selection.groupedDisplayName
+        if (showPrice && selection.extraChargeValue > 0) {
+            val right = "+" + plainCurrency(selection.extraChargeValue)
             val leftWidth = WIDTH - right.length - 1
             if (text.length <= leftWidth) {
                 sb.append(padRight(text, leftWidth)).append(' ').append(right).append('\n')

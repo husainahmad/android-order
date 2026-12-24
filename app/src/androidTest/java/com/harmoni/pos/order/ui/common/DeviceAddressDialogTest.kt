@@ -25,10 +25,15 @@ class DeviceAddressDialogTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun showsTitleAndMessage() {
+    fun showsTitleMessageAndServerFields() {
         composeTestRule.setContent {
             KopiHarmoniTheme(darkTheme = false) {
-                DeviceAddressDialogBody(initialAddress = "", onSave = {})
+                DeviceAddressDialogBody(
+                    initialAddress = "",
+                    initialServerHost = "10.0.2.2",
+                    initialServerPort = "8080",
+                    onSave = { _, _, _ -> },
+                )
             }
         }
 
@@ -39,16 +44,36 @@ class DeviceAddressDialogTest {
             .onNodeWithText(context.getString(R.string.device_address_dialog_message))
             .assertIsDisplayed()
         composeTestRule
+            .onNodeWithText(context.getString(R.string.server))
+            .assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText(context.getString(R.string.server_host))
+            .assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText(context.getString(R.string.server_port, 8080))
+            .assertIsDisplayed()
+        composeTestRule
             .onNodeWithText(context.getString(R.string.save))
             .assertIsNotEnabled()
     }
 
     @Test
-    fun savesTrimmedAddress() {
-        var saved: String? = null
+    fun savesTrimmedAddressAndServer() {
+        var savedAddress: String? = null
+        var savedHost: String? = null
+        var savedPort: String? = null
         composeTestRule.setContent {
             KopiHarmoniTheme(darkTheme = false) {
-                DeviceAddressDialogBody(initialAddress = "", onSave = { saved = it })
+                DeviceAddressDialogBody(
+                    initialAddress = "",
+                    initialServerHost = "",
+                    initialServerPort = "8080",
+                    onSave = { address, host, port ->
+                        savedAddress = address
+                        savedHost = host
+                        savedPort = port
+                    },
+                )
             }
         }
 
@@ -56,10 +81,15 @@ class DeviceAddressDialogTest {
             .onNodeWithText(context.getString(R.string.device_address_hint))
             .performTextInput("  TABLET-01  ")
         composeTestRule
+            .onNodeWithText(context.getString(R.string.server_host))
+            .performTextInput("  192.168.1.7  ")
+        composeTestRule
             .onNodeWithText(context.getString(R.string.save))
             .assertIsEnabled()
             .performClick()
 
-        assertEquals("TABLET-01", saved)
+        assertEquals("TABLET-01", savedAddress)
+        assertEquals("192.168.1.7", savedHost)
+        assertEquals("8080", savedPort)
     }
 }

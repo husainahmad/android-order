@@ -320,7 +320,7 @@ private fun PaymentLineRow(detail: OrderDetail) {
     if (quantity <= 0) quantity = 1
     val meta = buildString {
         skus?.firstOrNull()?.skuName?.let { append(it) }
-        val customizations = detail.groupedCustomizationNames.orEmpty()
+        val customizations = detail.groupedOptionNames.orEmpty()
         if (customizations.isNotEmpty()) {
             if (isNotEmpty()) append(" · ")
             append(customizations)

@@ -29,8 +29,8 @@ class AndroidReceiptFormatter @Inject constructor() : ReceiptFormatter {
             group.forEach { item ->
                 builder.append("  ").append(item.skuName).append(" x ")
                     .append(item.quantity).append("\n")
-                if (item.customizationSummary.isNotEmpty()) {
-                    builder.append("    - ").append(item.customizationSummary).append("\n")
+                if (item.optionsSummary.isNotEmpty()) {
+                    builder.append("    - ").append(item.optionsSummary).append("\n")
                 }
             }
         }

@@ -324,7 +324,7 @@ class TableBillViewModel @Inject constructor(
             quantity = quantity,
             price = if (quantity > 0.0) detail.amount / quantity else detail.amount,
             amount = detail.amount,
-            customizations = detail.groupedCustomizationNames,
+            customizations = detail.groupedOptionNames,
         )
     }
 

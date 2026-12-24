@@ -92,6 +92,9 @@
     <string name="all_categories">All Categories</string>
     <string name="select_variant">Select Variant</string>
     <string name="kitchen_note">Item note</string>
+    <string name="combo_description">Combo item</string>
+    <string name="combo_badge">COMBO</string>
+    <string name="combo_select_variant">Select a variant above to choose components</string>
     <string name="kitchen_note_hint">e.g. don\'t char the chicken</string>
     <string name="add_to_order">Add to order</string>
     <string name="free">Free</string>
@@ -105,6 +108,7 @@
     <string name="save_server">Save Server</string>
     <string name="server_host">Host (e.g. 103.150.197.7)</string>
     <string name="server_port">Port (default %1$d)</string>
+    <string name="server_host_required">Server host is required</string>
     <string name="printer">Printer</string>
     <string name="save_printer">Save Printer</string>
     <string name="usb_printer">USB Printer</string>

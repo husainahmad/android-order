@@ -158,7 +158,7 @@ private fun OrderPreviewScreen(
 
 @Composable
 private fun CartLineRow(item: CartItem) {
-    val summary = item.customizationSummary.orEmpty()
+    val summary = item.optionsSummary.orEmpty()
     val price = CurrencyUtils.formatRp(item.unitPrice) +
         if (summary.isNotEmpty()) " · $summary" else ""
     Row(

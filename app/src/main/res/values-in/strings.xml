@@ -87,6 +87,9 @@
 
     <string name="all_categories">Semua Kategori</string>
     <string name="select_variant">Pilih Varian</string>
+    <string name="combo_description">Item kombo</string>
+    <string name="combo_badge">KOMBO</string>
+    <string name="combo_select_variant">Pilih varian di atas untuk memilih komponen</string>
     <string name="kitchen_note">Catatan item</string>
     <string name="kitchen_note_hint">mis. ayam jangan terlalu gosong</string>
     <string name="add_to_order">Tambah ke Pesanan</string>

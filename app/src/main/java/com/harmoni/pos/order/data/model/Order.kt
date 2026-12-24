@@ -111,7 +111,7 @@ class Order : Serializable {
                 if (detail == null) continue
                 val product = detail.productName.trim()
                 if (product.isEmpty()) continue
-                val choices = detail.groupedCustomizationNames
+                val choices = detail.groupedOptionNames
                 val chunk = if (choices.isEmpty()) product else "$product ($choices)"
                 if (sb.isNotEmpty()) sb.append(" • ")
                 sb.append(chunk)

@@ -7,6 +7,7 @@ import com.harmoni.pos.order.data.model.CartItem
 import com.harmoni.pos.order.data.model.DiningTable
 import com.harmoni.pos.order.data.model.Order
 import com.harmoni.pos.order.data.model.Product
+import com.harmoni.pos.order.data.model.SelectedComboComponent
 import com.harmoni.pos.order.data.model.SelectedCustomization
 import com.harmoni.pos.order.data.model.Sku
 import com.harmoni.pos.order.data.model.TableIdentity
@@ -141,7 +142,18 @@ class OrderFromTableViewModel @Inject constructor(
         quantity: Int,
         remark: String?,
     ) {
-        CartLines.add(cart, product, sku, customizations, quantity, remark)
+        addToCart(product, sku, customizations, emptyList(), quantity, remark)
+    }
+
+    fun addToCart(
+        product: Product,
+        sku: Sku,
+        customizations: List<SelectedCustomization>,
+        comboSelections: List<SelectedComboComponent>,
+        quantity: Int,
+        remark: String?,
+    ) {
+        CartLines.add(cart, product, sku, customizations, comboSelections, quantity, remark)
         invalidatePendingOrder()
     }
 

@@ -27,6 +27,7 @@ class BuildOrderDetailsUseCase @Inject constructor() {
                     it.skuName,
                     it.quantity,
                     it.customizationRequests,
+                    it.comboRequests,
                 )
             }
             val first = group.first()

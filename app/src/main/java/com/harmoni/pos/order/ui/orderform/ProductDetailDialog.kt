@@ -50,10 +50,14 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.harmoni.pos.order.R
+import com.harmoni.pos.order.data.model.ComboSelection
 import com.harmoni.pos.order.data.model.CustomizationOption
 import com.harmoni.pos.order.data.model.CustomizationSelection
 import com.harmoni.pos.order.data.model.Product
+import com.harmoni.pos.order.data.model.ProductComboGroup
+import com.harmoni.pos.order.data.model.ProductComboGroupItem
 import com.harmoni.pos.order.data.model.ProductCustomization
+import com.harmoni.pos.order.data.model.SelectedComboComponent
 import com.harmoni.pos.order.data.model.SelectedCustomization
 import com.harmoni.pos.order.data.model.Sku
 import com.harmoni.pos.order.ui.theme.KopiHarmoniTheme
@@ -66,6 +70,7 @@ class ProductDetailDialog : BottomSheetDialogFragment() {
             product: Product,
             sku: Sku,
             customizations: List<@JvmSuppressWildcards SelectedCustomization>,
+            comboSelections: List<@JvmSuppressWildcards SelectedComboComponent>,
             quantity: Int,
             note: String?,
         )
@@ -109,8 +114,15 @@ class ProductDetailDialog : BottomSheetDialogFragment() {
                         product = currentProduct,
                         customizations = groups,
                         initialNote = note,
-                        onAdd = { sku, selected, quantity, lineNote ->
-                            skuListener?.onAdd(currentProduct, sku, selected, quantity, lineNote)
+                        onAdd = { sku, selected, combos, quantity, lineNote ->
+                            skuListener?.onAdd(
+                                currentProduct,
+                                sku,
+                                selected,
+                                combos,
+                                quantity,
+                                lineNote,
+                            )
                         },
                         onDismiss = { dismiss() },
                     )
@@ -154,26 +166,50 @@ private fun ProductDetailContent(
     product: Product,
     customizations: List<ProductCustomization>,
     initialNote: String,
-    onAdd: (Sku, List<SelectedCustomization>, Int, String?) -> Unit,
+    onAdd: (
+        Sku,
+        List<SelectedCustomization>,
+        List<SelectedComboComponent>,
+        Int,
+        String?,
+    ) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val isCombo = product.isCombo
+    val comboGroups = remember(product.id) { product.sortedComboGroups }
     val skus = product.skus.orEmpty().filter { it.isOrderable() }
-    var selectedSku by remember { mutableStateOf<Sku?>(skus.firstOrNull()) }
+
+    var selectedSku by remember {
+        mutableStateOf<Sku?>(if (isCombo && skus.size > 1) null else skus.firstOrNull())
+    }
     var quantity by remember { mutableIntStateOf(1) }
     var note by rememberSaveable { mutableStateOf(initialNote) }
     val selection = remember { CustomizationSelection() }
+    val combos = remember { ComboSelection() }
     var version by remember { mutableIntStateOf(0) }
 
     val resolved = remember(version, customizations) { selection.resolved(customizations) }
     val unmet = remember(version, customizations) {
         selection.unmetRequirements(customizations)
     }
+    val pendingCombo = remember(version, comboGroups) { combos.resolved(comboGroups) }
+    val unmetCombo = remember(version, comboGroups) { combos.unmetRequirements(comboGroups) }
     val surcharge = resolved.sumOf { it.price * it.quantity }
-    val lineTotal = ((selectedSku?.price ?: 0.0) + surcharge) * quantity
-    val ready = selectedSku != null && unmet.isEmpty()
+    val comboExtra = pendingCombo.sumOf { it.lineExtra }
+    val lineTotal = ((selectedSku?.price ?: 0.0) + surcharge + comboExtra) * quantity
+    val ready = selectedSku != null && if (isCombo) unmetCombo.isEmpty() else unmet.isEmpty()
 
     fun changed() {
         version++
+    }
+
+    val displayName = if (isCombo) {
+        buildString {
+            append(product.name)
+            append(" · ").append(stringResource(R.string.combo_badge))
+        }
+    } else {
+        product.name
     }
 
     Surface(
@@ -189,12 +225,16 @@ private fun ProductDetailContent(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = product.name,
+                        text = displayName,
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     val subtitle = buildString {
-                        append(CurrencyUtils.formatRp(selectedSku?.price ?: 0.0))
+                        append(
+                            CurrencyUtils.formatRp(
+                                selectedSku?.price ?: skus.firstOrNull()?.price ?: 0.0,
+                            ),
+                        )
                         if (skus.size > 1 && selectedSku != null) {
                             append(" · ").append(selectedSku?.name)
                         }
@@ -236,7 +276,7 @@ private fun ProductDetailContent(
                             FilterChip(
                                 selected = selectedSku?.id == sku.id,
                                 onClick = {
-                                    selectedSku = sku
+                                    selectedSku = if (selectedSku?.id == sku.id) null else sku
                                     selection.clear()
                                     changed()
                                 },
@@ -250,12 +290,24 @@ private fun ProductDetailContent(
                     }
                 }
 
-                customizations.forEach { group ->
-                    CustomizationGroup(
-                        group = group,
-                        selection = selection,
-                        onChange = ::changed,
-                    )
+                if (isCombo) {
+                    val locked = skus.size > 1 && selectedSku == null
+                    comboGroups.forEach { group ->
+                        ComboGroupSection(
+                            group = group,
+                            selection = combos,
+                            locked = locked,
+                            onChange = ::changed,
+                        )
+                    }
+                } else {
+                    customizations.forEach { group ->
+                        CustomizationGroup(
+                            group = group,
+                            selection = selection,
+                            onChange = ::changed,
+                        )
+                    }
                 }
 
                 OutlinedTextField(
@@ -309,7 +361,13 @@ private fun ProductDetailContent(
                 Button(
                     onClick = {
                         val sku = selectedSku ?: return@Button
-                        onAdd(sku, resolved, quantity, note.trim().ifEmpty { null })
+                        onAdd(
+                            sku,
+                            if (isCombo) emptyList() else resolved,
+                            if (isCombo) pendingCombo else emptyList(),
+                            quantity,
+                            note.trim().ifEmpty { null },
+                        )
                         onDismiss()
                     },
                     enabled = ready,
@@ -328,7 +386,170 @@ private fun ProductDetailContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun ComboGroupSection(
+    group: ProductComboGroup,
+    selection: ComboSelection,
+    locked: Boolean,
+    onChange: () -> Unit,
+) {
+    Column(Modifier.padding(top = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = group.name,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = comboGroupHint(group),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (locked) {
+            Text(
+                text = stringResource(R.string.combo_select_variant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            group.sortedItems.forEach { item ->
+                ComboItemRow(
+                    item = item,
+                    group = group,
+                    selection = selection,
+                    onChange = onChange,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComboItemRow(
+    item: ProductComboGroupItem,
+    group: ProductComboGroup,
+    selection: ComboSelection,
+    onChange: () -> Unit,
+) {
+    val selected = selection.isSelected(item, group)
+    val canSelect = selected || selection.canAdd(item, group)
+    val count = selection.quantity(item, group)
+    val supportsQuantity = item.maxQuantity > 1
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .clickable(enabled = canSelect) {
+                selection.toggle(item, group)
+                onChange()
+            },
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(
+                    if (selected) R.drawable.ic_check_box else R.drawable.ic_check_box_outline,
+                ),
+                contentDescription = null,
+                tint = if (canSelect) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(22.dp),
+            )
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp),
+            ) {
+                Text(
+                    text = item.displayName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (item.extraCharge > 0) {
+                        "+" + CurrencyUtils.formatRp(item.extraCharge)
+                    } else {
+                        stringResource(R.string.free)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (supportsQuantity && selected) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = {
+                            selection.decrement(item, group)
+                            onChange()
+                        },
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_remove),
+                            contentDescription = stringResource(R.string.remove),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        text = count.toString(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    IconButton(
+                        onClick = {
+                            selection.increment(item, group)
+                            onChange()
+                        },
+                        enabled = selection.canIncrement(item, group),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_add),
+                            contentDescription = stringResource(R.string.add),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun comboGroupHint(group: ProductComboGroup): String {
+    val min = group.minCount
+    val max = group.maxCount
+    return when {
+        min > 0 && group.allowsMultiple && max > min ->
+            stringResource(R.string.group_hint_choose_range, min, max)
+        min > 0 -> stringResource(R.string.group_hint_choose_one)
+        group.allowsMultiple && max > 1 ->
+            stringResource(R.string.group_hint_choose_up_to, max)
+        else -> stringResource(R.string.group_hint_optional)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomizationGroup(
     group: ProductCustomization,
@@ -367,6 +588,7 @@ private fun CustomizationGroup(
                 )
             }
         } else {
+            @OptIn(ExperimentalLayoutApi::class)
             FlowRow(
                 modifier = Modifier.padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

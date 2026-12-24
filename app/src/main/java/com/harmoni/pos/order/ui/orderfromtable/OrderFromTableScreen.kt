@@ -238,8 +238,8 @@ fun OrderFromTableRoute(
                                 manager = activity?.supportFragmentManager,
                                 product = product,
                                 loadCustomizations = viewModel::loadCustomizations,
-                                onAdd = { p, s, c, q, n ->
-                                    viewModel.addToCart(p, s, c, q, n)
+                                onAdd = { p, s, c, combo, q, n ->
+                                    viewModel.addToCart(p, s, c, combo, q, n)
                                 },
                             )
                         },
@@ -630,7 +630,7 @@ private fun NewItemRow(
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
-        val note = item.remark.ifBlank { item.customizationSummary }
+        val note = item.remark.ifBlank { item.optionsSummary }
         Text(
             text = stringResource(R.string.table_item_note_format, note.ifBlank { "—" }),
             style = MaterialTheme.typography.labelSmall,

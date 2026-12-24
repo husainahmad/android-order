@@ -10,6 +10,7 @@ import com.harmoni.pos.order.data.model.RecommendationCopyRequest
 import com.harmoni.pos.order.data.model.RecommendationItemRequest
 import com.harmoni.pos.order.data.model.RecommendationRequest
 import com.harmoni.pos.order.data.model.RecommendationSuggestion
+import com.harmoni.pos.order.data.model.SelectedComboComponent
 import com.harmoni.pos.order.data.model.SelectedCustomization
 import com.harmoni.pos.order.data.model.Sku
 import com.harmoni.pos.order.core.printer.ReceiptFormatter
@@ -292,8 +293,19 @@ class OrderFormViewModel @Inject constructor(
         quantity: Int,
         remark: String?,
     ) {
+        addToCart(product, sku, customizations, emptyList(), quantity, remark)
+    }
+
+    fun addToCart(
+        product: Product,
+        sku: Sku,
+        customizations: List<SelectedCustomization>,
+        comboSelections: List<SelectedComboComponent>,
+        quantity: Int,
+        remark: String?,
+    ) {
         val tab = getActiveTab() ?: return
-        CartLines.add(tab.items, product, sku, customizations, quantity, remark)
+        CartLines.add(tab.items, product, sku, customizations, comboSelections, quantity, remark)
         invalidatePendingOrder(tab)
         publishCart()
         scheduleRecommendations()
