@@ -16,6 +16,8 @@ import com.harmoni.pos.order.data.model.Sku
 import com.harmoni.pos.order.core.printer.ReceiptFormatter
 import com.harmoni.pos.order.core.printer.ReceiptPrinter
 import com.harmoni.pos.order.data.repository.toUserMessage
+import com.harmoni.pos.order.R
+import com.harmoni.pos.order.core.strings.StringResolver
 import com.harmoni.pos.order.ui.common.ProductCustomizationCallback
 import com.harmoni.pos.order.ui.common.loadProductCustomizations
 import com.harmoni.pos.order.domain.cart.CartLines
@@ -50,6 +52,7 @@ class OrderFormViewModel @Inject constructor(
     private val printer: ReceiptPrinter,
     private val formatter: ReceiptFormatter,
     private val recommendationRepository: RecommendationRepository,
+    private val stringResolver: StringResolver,
 ) : ViewModel() {
 
     class OrderTab(@JvmField val id: Int, @JvmField val label: String) {
@@ -99,8 +102,8 @@ class OrderFormViewModel @Inject constructor(
     private var activeId = -1
     private var sequence = 0
 
-    private val _tabs = MutableStateFlow<List<OrderTab>>(emptyList())
-    val tabsFlow: StateFlow<List<OrderTab>> = _tabs.asStateFlow()
+    private val _tabs = MutableStateFlow<List<OrderTabState>>(emptyList())
+    val tabsFlow: StateFlow<List<OrderTabState>> = _tabs.asStateFlow()
 
     private val _activeTabId = MutableStateFlow(-1)
     val activeTabIdFlow: StateFlow<Int> = _activeTabId.asStateFlow()
@@ -363,7 +366,7 @@ class OrderFormViewModel @Inject constructor(
         if (_submitting.value) return
         val tab = getActiveTab()
         if (tab == null || tab.items.isEmpty()) {
-            _error.value = "Cart is empty"
+            _error.value = stringResolver.string(R.string.cart_empty)
             return
         }
         _submitting.value = true
@@ -523,7 +526,7 @@ class OrderFormViewModel @Inject constructor(
     }
 
     private fun publishStructure() {
-        _tabs.value = tabs.values.toList()
+        _tabs.value = tabs.values.map { it.toState() }
         publishActive()
         publishCart()
     }

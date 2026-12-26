@@ -324,4 +324,21 @@
     <string name="customer_favorite">A favourite of this customer</string>
     <string name="popular_today">Popular today</string>
     <string name="dismiss">Dismiss</string>
+
+    <!-- ViewModel error messages -->
+    <string name="error_invalid_table">Invalid table</string>
+    <string name="error_table_not_loaded">Table is not loaded</string>
+    <string name="error_table_info_unavailable">Table information is unavailable</string>
+    <string name="error_table_load_failed">Failed to load table</string>
+    <string name="error_table_bill_load_failed">Failed to load table bill</string>
+    <string name="error_table_bill_pay_failed">Failed to pay bill</string>
+    <string name="error_table_discount_must_be_positive">Discount must be greater than zero</string>
+    <string name="error_table_discount_apply_failed">Failed to apply discount</string>
+    <string name="error_table_clear_failed">Failed to clear table</string>
+    <string name="error_table_paid_but_not_cleared">Table paid but could not be cleared: %1$s</string>
+    <string name="error_table_orders_load_failed">Could not load table orders</string>
+    <string name="error_table_orders_retry">Could not load table orders; retry before sending items</string>
+    <string name="error_table_orders_cannot_tell">%1$s; cannot tell whether this is a new order</string>
+    <string name="error_table_orders_using_active">%1$s; using the active order from the table</string>
+    <string name="error_order_send_failed">Failed to send order</string>
 </resources>

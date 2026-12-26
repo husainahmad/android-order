@@ -13,6 +13,7 @@ import com.harmoni.pos.order.domain.repository.OrderRepository
 import com.harmoni.pos.order.domain.repository.TableRepository
 import com.harmoni.pos.order.ui.FakeReceiptFormatter
 import com.harmoni.pos.order.ui.FakeReceiptPrinter
+import com.harmoni.pos.order.ui.FakeStringResolver
 import com.harmoni.pos.order.ui.login.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -86,6 +87,7 @@ class TableBillViewModelTest {
         orderRepository,
         FakeReceiptPrinter(),
         FakeReceiptFormatter(),
+        FakeStringResolver(),
         SavedStateHandle(mapOf(TableIdentity.ARG to TABLE_ID)),
     )
 

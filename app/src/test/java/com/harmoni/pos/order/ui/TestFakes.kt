@@ -4,6 +4,7 @@ import com.harmoni.pos.order.core.printer.ReceiptFormatter
 import com.harmoni.pos.order.core.printer.ReceiptPrinter
 import com.harmoni.pos.order.core.storage.DeviceStore
 import com.harmoni.pos.order.core.storage.TokenStore
+import com.harmoni.pos.order.core.strings.StringResolver
 import com.harmoni.pos.order.data.model.Category
 import com.harmoni.pos.order.data.model.CreateCustomerRequest
 import com.harmoni.pos.order.data.model.Customer
@@ -59,6 +60,11 @@ class FakeDeviceStore(
     override fun mode(): String = modeValue
     override fun saveMode(mode: String?) { modeValue = mode.orEmpty() }
     override fun clearMode() { modeValue = "" }
+}
+
+class FakeStringResolver : StringResolver {
+    override fun string(resId: Int): String = "res:$resId"
+    override fun string(resId: Int, vararg args: Any): String = "res:$resId ${args.joinToString(",")}"
 }
 
 class FakeMenuRepository : MenuRepository {

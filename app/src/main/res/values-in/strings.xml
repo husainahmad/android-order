@@ -104,6 +104,7 @@
     <string name="save_server">Simpan Server</string>
     <string name="server_host">Host (mis. 103.150.197.7)</string>
     <string name="server_port">Port (default %1$d)</string>
+    <string name="server_host_required">Host server wajib diisi</string>
     <string name="printer">Printer</string>
     <string name="save_printer">Simpan Printer</string>
     <string name="usb_printer">Printer USB</string>
@@ -324,4 +325,21 @@
     <string name="customer_favorite">Favorit pelanggan ini</string>
     <string name="popular_today">Populer hari ini</string>
     <string name="dismiss">Tutup</string>
+
+    <!-- ViewModel error messages -->
+    <string name="error_invalid_table">Meja tidak valid</string>
+    <string name="error_table_not_loaded">Meja tidak dimuat</string>
+    <string name="error_table_info_unavailable">Informasi meja tidak tersedia</string>
+    <string name="error_table_load_failed">Gagal memuat meja</string>
+    <string name="error_table_bill_load_failed">Gagal memuat bill meja</string>
+    <string name="error_table_bill_pay_failed">Gagal membayar bill</string>
+    <string name="error_table_discount_must_be_positive">Diskon harus lebih besar dari nol</string>
+    <string name="error_table_discount_apply_failed">Gagal menerapkan diskon</string>
+    <string name="error_table_clear_failed">Gagal mengosongkan meja</string>
+    <string name="error_table_paid_but_not_cleared">Meja sudah dibayar tetapi gagal dikosongkan: %1$s</string>
+    <string name="error_table_orders_load_failed">Tidak dapat memuat pesanan meja</string>
+    <string name="error_table_orders_retry">Tidak dapat memuat pesanan meja; coba lagi sebelum mengirim item</string>
+    <string name="error_table_orders_cannot_tell">%1$s; tidak dapat memastikan apakah ini pesanan baru</string>
+    <string name="error_table_orders_using_active">%1$s; menggunakan pesanan aktif dari meja</string>
+    <string name="error_order_send_failed">Gagal mengirim pesanan</string>
 </resources>

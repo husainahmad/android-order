@@ -19,6 +19,7 @@ import com.harmoni.pos.order.domain.usecase.BuildOrderDetailsUseCase
 import com.harmoni.pos.order.domain.usecase.LoadProductCustomizationsUseCase
 import com.harmoni.pos.order.domain.usecase.SendTableOrderUseCase
 import com.harmoni.pos.order.ui.FakeMenuRepository
+import com.harmoni.pos.order.ui.FakeStringResolver
 import com.harmoni.pos.order.ui.login.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -45,6 +46,7 @@ class OrderFromTableViewModelTest {
             orderRepository,
             SendTableOrderUseCase(orderRepository, tableRepository, BuildOrderDetailsUseCase()),
             LoadProductCustomizationsUseCase(FakeMenuRepository()),
+            FakeStringResolver(),
         )
         advanceUntilIdle()
 

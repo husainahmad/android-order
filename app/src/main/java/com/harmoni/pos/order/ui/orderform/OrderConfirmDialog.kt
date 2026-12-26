@@ -58,6 +58,7 @@ fun OrderConfirmDialog(
     onCompleted: () -> Unit,
 ) {
     val cart by viewModel.cartFlow.collectAsStateWithLifecycle()
+    val activeTab by viewModel.activeTabFlow.collectAsStateWithLifecycle()
     val submitting by viewModel.submittingFlow.collectAsStateWithLifecycle()
     val confirmedOrder by viewModel.confirmedOrderFlow.collectAsStateWithLifecycle()
     val error by viewModel.errorFlow.collectAsStateWithLifecycle()
@@ -72,9 +73,11 @@ fun OrderConfirmDialog(
             onPaid = { onCompleted() },
         )
     } else {
-        val subtotal = cart.sumOf { it.lineTotal }
-        val discountValue = discount.toDoubleOrNull() ?: 0.0
-        val total = (subtotal - discountValue).coerceAtLeast(0.0)
+        // Totals come from the ViewModel (CalculateCartTotalsUseCase) so the dialog
+        // never diverges from what the cart screen shows.
+        val subtotal = activeTab?.subtotal ?: 0.0
+        val discountValue = activeTab?.discountValue ?: 0.0
+        val total = activeTab?.total ?: 0.0
 
         Dialog(
             onDismissRequest = { if (!submitting) onDismiss() },

@@ -48,95 +48,149 @@ object ApiErrorMapper {
 
     private fun mapHttp(api: ApiException): AppError {
         val safeMessage = sanitize(api.serverMessage)
-        val technical = api.serverMessage
-        val status = api.code
-        val common = ErrorFields(
+        return buildError(
+            kind = ErrorKind.from(api.code),
+            safeMessage = safeMessage,
+            technical = api.serverMessage,
+            status = api.code,
             errorCode = api.errorCode,
-            technicalMessage = technical,
-            httpStatus = status.takeIf { it > 0 },
             correlationId = api.correlationId,
         )
-        return when (status) {
-            400 -> AppError.ValidationError(
-                errorCode = common.errorCode,
-                userMessage = safeMessage
-                    ?: "The request is invalid. Check the information and try again.",
-                technicalMessage = common.technicalMessage,
-                httpStatus = status,
-                correlationId = common.correlationId,
+    }
+
+    /** HTTP status → error kind with its default (and whether the server message is shown). */
+    private enum class ErrorKind(
+        val defaultMessage: String,
+        val usesServerMessage: Boolean,
+    ) {
+        VALIDATION(
+            "The request is invalid. Check the information and try again.",
+            true,
+        ),
+        UNAUTHORIZED(
+            "Your session has expired. Please sign in again.",
+            true,
+        ),
+        FORBIDDEN(
+            "You do not have permission to perform this action.",
+            true,
+        ),
+        NOT_FOUND(
+            "The requested item was not found.",
+            true,
+        ),
+        CONFLICT(
+            "This action conflicts with the current state. Refresh and try again.",
+            true,
+        ),
+        BUSINESS(
+            "The request could not be completed.",
+            true,
+        ),
+        SERVER(
+            "The server could not complete the request. Please try again.",
+            false,
+        ),
+        UNAVAILABLE(
+            "The service is temporarily unavailable. Please try again.",
+            false,
+        );
+
+        companion object {
+            fun from(status: Int): ErrorKind? = when (status) {
+                400 -> VALIDATION
+                401 -> UNAUTHORIZED
+                403 -> FORBIDDEN
+                404 -> NOT_FOUND
+                409 -> CONFLICT
+                422 -> BUSINESS
+                in 400..499 -> BUSINESS
+                500 -> SERVER
+                in 502..504 -> UNAVAILABLE
+                in 500..599 -> SERVER
+                else -> null
+            }
+        }
+    }
+
+    private fun buildError(
+        kind: ErrorKind?,
+        safeMessage: String?,
+        technical: String?,
+        status: Int,
+        errorCode: String?,
+        correlationId: String?,
+    ): AppError {
+        val httpStatus = if (kind == null) status else status.takeIf { it > 0 }
+        val userMessage = if (kind?.usesServerMessage == true) {
+            safeMessage ?: kind.defaultMessage
+        } else {
+            kind?.defaultMessage ?: "Something went wrong. Please try again."
+        }
+        return when (kind) {
+            ErrorKind.VALIDATION -> AppError.ValidationError(
+                errorCode = errorCode,
+                userMessage = userMessage,
+                technicalMessage = technical,
+                httpStatus = httpStatus,
+                correlationId = correlationId,
             )
-            401 -> AppError.UnauthorizedError(
-                errorCode = common.errorCode,
-                userMessage = safeMessage
-                    ?: "Your session has expired. Please sign in again.",
-                technicalMessage = common.technicalMessage,
-                httpStatus = status,
-                correlationId = common.correlationId,
+            ErrorKind.UNAUTHORIZED -> AppError.UnauthorizedError(
+                errorCode = errorCode,
+                userMessage = userMessage,
+                technicalMessage = technical,
+                httpStatus = httpStatus,
+                correlationId = correlationId,
             )
-            403 -> AppError.ForbiddenError(
-                errorCode = common.errorCode,
-                userMessage = safeMessage
-                    ?: "You do not have permission to perform this action.",
-                technicalMessage = common.technicalMessage,
-                httpStatus = status,
-                correlationId = common.correlationId,
+            ErrorKind.FORBIDDEN -> AppError.ForbiddenError(
+                errorCode = errorCode,
+                userMessage = userMessage,
+                technicalMessage = technical,
+                httpStatus = httpStatus,
+                correlationId = correlationId,
             )
-            404 -> AppError.NotFoundError(
-                errorCode = common.errorCode,
-                userMessage = safeMessage ?: "The requested item was not found.",
-                technicalMessage = common.technicalMessage,
-                httpStatus = status,
-                correlationId = common.correlationId,
+            ErrorKind.NOT_FOUND -> AppError.NotFoundError(
+                errorCode = errorCode,
+                userMessage = userMessage,
+                technicalMessage = technical,
+                httpStatus = httpStatus,
+                correlationId = correlationId,
             )
-            409 -> AppError.ConflictError(
-                errorCode = common.errorCode,
-                userMessage = safeMessage
-                    ?: "This action conflicts with the current state. Refresh and try again.",
-                technicalMessage = common.technicalMessage,
-                httpStatus = status,
-                correlationId = common.correlationId,
+            ErrorKind.CONFLICT -> AppError.ConflictError(
+                errorCode = errorCode,
+                userMessage = userMessage,
+                technicalMessage = technical,
+                httpStatus = httpStatus,
+                correlationId = correlationId,
             )
-            422 -> AppError.BusinessError(
-                errorCode = common.errorCode,
-                userMessage = safeMessage ?: "The request could not be completed.",
-                technicalMessage = common.technicalMessage,
-                httpStatus = status,
-                correlationId = common.correlationId,
+            ErrorKind.BUSINESS -> AppError.BusinessError(
+                errorCode = errorCode,
+                userMessage = userMessage,
+                technicalMessage = technical,
+                httpStatus = httpStatus,
+                correlationId = correlationId,
             )
-            500 -> AppError.ServerError(
-                errorCode = common.errorCode,
-                userMessage = "The server could not complete the request. Please try again.",
-                technicalMessage = common.technicalMessage,
-                httpStatus = status,
-                correlationId = common.correlationId,
+            ErrorKind.SERVER -> AppError.ServerError(
+                errorCode = errorCode,
+                userMessage = userMessage,
+                technicalMessage = technical,
+                httpStatus = httpStatus,
+                correlationId = correlationId,
             )
-            502, 503, 504 -> AppError.ServiceUnavailableError(
-                errorCode = common.errorCode,
-                userMessage = "The service is temporarily unavailable. Please try again.",
-                technicalMessage = common.technicalMessage,
-                httpStatus = status,
-                correlationId = common.correlationId,
+            ErrorKind.UNAVAILABLE -> AppError.ServiceUnavailableError(
+                errorCode = errorCode,
+                userMessage = userMessage,
+                technicalMessage = technical,
+                httpStatus = httpStatus,
+                correlationId = correlationId,
             )
-            in 400..499 -> AppError.BusinessError(
-                errorCode = common.errorCode,
-                userMessage = safeMessage ?: "The request could not be completed.",
-                technicalMessage = common.technicalMessage,
-                httpStatus = status,
-                correlationId = common.correlationId,
-            )
-            in 500..599 -> AppError.ServerError(
-                errorCode = common.errorCode,
-                userMessage = "The server could not complete the request. Please try again.",
-                technicalMessage = common.technicalMessage,
-                httpStatus = status,
-                correlationId = common.correlationId,
-            )
-            else -> unknown(
-                userMessage = safeMessage ?: "Something went wrong. Please try again.",
-                detail = technical,
-                httpStatus = status,
-                errorCode = common.errorCode,
-                correlationId = common.correlationId,
+            null -> AppError.UnknownError(
+                errorCode = errorCode,
+                userMessage = userMessage,
+                technicalMessage = technical,
+                httpStatus = httpStatus,
+                correlationId = correlationId,
+                retryable = false,
             )
         }
     }
@@ -165,11 +219,4 @@ object ApiErrorMapper {
         }
         return trimmed
     }
-
-    private data class ErrorFields(
-        val errorCode: String?,
-        val technicalMessage: String?,
-        val httpStatus: Int?,
-        val correlationId: String?,
-    )
 }

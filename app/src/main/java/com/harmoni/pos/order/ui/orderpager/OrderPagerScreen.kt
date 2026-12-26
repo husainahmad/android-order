@@ -86,7 +86,7 @@ fun OrderPagerRoute(
     val dark by ThemeController.isDark.collectAsState()
     val pagerState = rememberPagerState(initialPage = 0) { tabs.size + 1 }
     val scope = rememberCoroutineScope()
-    var tabToClose by remember { mutableStateOf<OrderFormViewModel.OrderTab?>(null) }
+    var tabToClose by remember { mutableStateOf<OrderFormViewModel.OrderTabState?>(null) }
     val openSettings = rememberSettingsLauncher(onLogout)
     val session: SessionViewModel = hiltViewModel()
     val username = remember(session) { session.username }

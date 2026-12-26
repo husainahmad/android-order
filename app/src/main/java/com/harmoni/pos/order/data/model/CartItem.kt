@@ -1,5 +1,6 @@
 package com.harmoni.pos.order.data.model
 
+import java.util.Collections
 import java.util.LinkedHashMap
 
 class CartItem(
@@ -25,7 +26,8 @@ class CartItem(
     var quantity: Int = quantity
         private set
 
-    val customizations: List<SelectedCustomization> get() = customizationList
+    /** Read-only view; mutations happen through [CartLines] or [addQuantity]. */
+    val customizations: List<SelectedCustomization> get() = Collections.unmodifiableList(customizationList)
 
     /** Kitchen instruction for this line, or an empty string when none. */
     val remark: String get() = remarkValue ?: ""

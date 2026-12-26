@@ -12,6 +12,8 @@ import com.harmoni.pos.order.data.model.SelectedCustomization
 import com.harmoni.pos.order.data.model.Sku
 import com.harmoni.pos.order.data.model.TableIdentity
 import com.harmoni.pos.order.data.repository.toUserMessage
+import com.harmoni.pos.order.R
+import com.harmoni.pos.order.core.strings.StringResolver
 import com.harmoni.pos.order.ui.common.ProductCustomizationCallback
 import com.harmoni.pos.order.ui.common.loadProductCustomizations
 import com.harmoni.pos.order.domain.cart.CartLines
@@ -48,6 +50,7 @@ class OrderFromTableViewModel @Inject constructor(
     private val orderRepository: OrderRepository,
     private val sendTableOrder: SendTableOrderUseCase,
     private val loadProductCustomizations: LoadProductCustomizationsUseCase,
+    private val stringResolver: StringResolver,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -67,7 +70,7 @@ class OrderFromTableViewModel @Inject constructor(
 
     fun load() {
         if (tableId <= 0) {
-            _state.update { it.copy(error = "Invalid table") }
+            _state.update { it.copy(error = stringResolver.string(R.string.error_invalid_table)) }
             return
         }
         _state.update { it.copy(error = null, activeOrderResolved = false) }
@@ -78,9 +81,9 @@ class OrderFromTableViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         error = tableResult.exceptionOrNull().toUserMessage(
-                            "Failed to load table",
+                            stringResolver.string(R.string.error_table_load_failed),
                             silentAuth = false,
-                        ) ?: "Failed to load table",
+                        ) ?: stringResolver.string(R.string.error_table_load_failed),
                     )
                 }
                 return@launch
@@ -105,9 +108,9 @@ class OrderFromTableViewModel @Inject constructor(
                 onFailure = { throwable ->
                     val activeOrderId = table.activeOrderId
                     val detail = throwable.toUserMessage(
-                        "Could not load table orders",
+                        stringResolver.string(R.string.error_table_orders_load_failed),
                         silentAuth = false,
-                    ) ?: "Could not load table orders"
+                    ) ?: stringResolver.string(R.string.error_table_orders_load_failed)
                     _state.update {
                         it.copy(
                             table = table,
@@ -116,9 +119,9 @@ class OrderFromTableViewModel @Inject constructor(
                             previousOrders = emptyList(),
                             runningTotal = 0.0,
                             error = if (activeOrderId == null) {
-                                "$detail; cannot tell whether this is a new order"
+                                stringResolver.string(R.string.error_table_orders_cannot_tell, detail)
                             } else {
-                                "$detail; using the active order from the table"
+                                stringResolver.string(R.string.error_table_orders_using_active, detail)
                             },
                         )
                     }
@@ -189,15 +192,15 @@ class OrderFromTableViewModel @Inject constructor(
         val snapshot = _state.value
         if (snapshot.submitting) return
         if (snapshot.table == null) {
-            _state.update { it.copy(error = "Table is not loaded") }
+            _state.update { it.copy(error = stringResolver.string(R.string.error_table_not_loaded)) }
             return
         }
         if (!snapshot.activeOrderResolved) {
-            _state.update { it.copy(error = "Could not load table orders; retry before sending items") }
+            _state.update { it.copy(error = stringResolver.string(R.string.error_table_orders_retry)) }
             return
         }
         if (cart.isEmpty()) {
-            _state.update { it.copy(error = "Cart is empty") }
+            _state.update { it.copy(error = stringResolver.string(R.string.cart_empty)) }
             return
         }
 
@@ -241,9 +244,9 @@ class OrderFromTableViewModel @Inject constructor(
                         it.copy(
                             submitting = false,
                             error = throwable.toUserMessage(
-                                "Failed to send order",
+                                stringResolver.string(R.string.error_order_send_failed),
                                 silentAuth = false,
-                            ) ?: "Failed to send order",
+                            ) ?: stringResolver.string(R.string.error_order_send_failed),
                         )
                     }
                 },

@@ -12,6 +12,8 @@ import com.harmoni.pos.order.data.model.TableDiscountRequest
 import com.harmoni.pos.order.data.model.TableIdentity
 import com.harmoni.pos.order.data.model.TablePaymentRequest
 import com.harmoni.pos.order.data.repository.toUserMessage
+import com.harmoni.pos.order.R
+import com.harmoni.pos.order.core.strings.StringResolver
 import com.harmoni.pos.order.domain.repository.OrderRepository
 import com.harmoni.pos.order.domain.repository.TableRepository
 import com.harmoni.pos.order.util.TimeFormat
@@ -68,6 +70,7 @@ class TableBillViewModel @Inject constructor(
     private val orderRepository: OrderRepository,
     private val printer: ReceiptPrinter,
     private val formatter: ReceiptFormatter,
+    private val stringResolver: StringResolver,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -81,14 +84,18 @@ class TableBillViewModel @Inject constructor(
 
     fun load() {
         if (tableId <= 0) {
-            _state.update { it.copy(loading = false, error = "Invalid table") }
+            _state.update {
+                it.copy(loading = false, error = stringResolver.string(R.string.error_invalid_table))
+            }
             return
         }
         _state.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             val table = tableRepository.loadTable(tableId).getOrNull()
             if (table == null) {
-                _state.update { it.copy(loading = false, error = "Failed to load table") }
+                _state.update {
+                    it.copy(loading = false, error = stringResolver.string(R.string.error_table_load_failed))
+                }
                 return@launch
             }
             orderRepository.loadTableOrders(table.id.toString()).fold(
@@ -107,8 +114,9 @@ class TableBillViewModel @Inject constructor(
                         it.copy(
                             table = table,
                             loading = false,
-                            error = throwable.toUserMessage("Failed to load table bill")
-                                ?: "Failed to load table bill",
+                            error = throwable.toUserMessage(
+                                stringResolver.string(R.string.error_table_bill_load_failed)
+                            ) ?: stringResolver.string(R.string.error_table_bill_load_failed),
                         )
                     }
                 },
@@ -153,7 +161,9 @@ class TableBillViewModel @Inject constructor(
     fun payOrders(paymentId: Int, orderIds: Set<Int> = emptySet()) {
         val tableNumber = _state.value.table?.id?.toString()
         if (tableNumber.isNullOrBlank()) {
-            _state.update { it.copy(error = "Table information is unavailable") }
+            _state.update {
+                it.copy(error = stringResolver.string(R.string.error_table_info_unavailable))
+            }
             return
         }
         _state.update { it.copy(submitting = true, error = null) }
@@ -180,7 +190,12 @@ class TableBillViewModel @Inject constructor(
                     })
                     if (clearError != null) {
                         _state.update {
-                            it.copy(error = "Table paid but could not be cleared: $clearError")
+                            it.copy(
+                                error = stringResolver.string(
+                                    R.string.error_table_paid_but_not_cleared,
+                                    clearError,
+                                ),
+                            )
                         }
                     }
                 },
@@ -188,8 +203,9 @@ class TableBillViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             submitting = false,
-                            error = throwable.toUserMessage("Failed to pay bill")
-                                ?: "Failed to pay bill",
+                            error = throwable.toUserMessage(
+                                stringResolver.string(R.string.error_table_bill_pay_failed)
+                            ) ?: stringResolver.string(R.string.error_table_bill_pay_failed),
                         )
                     }
                 },
@@ -200,11 +216,15 @@ class TableBillViewModel @Inject constructor(
     fun applyDiscount(amount: Double) {
         val tableNumber = _state.value.table?.id?.toString()
         if (tableNumber.isNullOrBlank()) {
-            _state.update { it.copy(error = "Table information is unavailable") }
+            _state.update {
+                it.copy(error = stringResolver.string(R.string.error_table_info_unavailable))
+            }
             return
         }
         if (amount <= 0.0) {
-            _state.update { it.copy(error = "Discount must be greater than zero") }
+            _state.update {
+                it.copy(error = stringResolver.string(R.string.error_table_discount_must_be_positive))
+            }
             return
         }
         _state.update { it.copy(submitting = true, error = null) }
@@ -218,8 +238,9 @@ class TableBillViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             submitting = false,
-                            error = throwable.toUserMessage("Failed to apply discount")
-                                ?: "Failed to apply discount",
+                            error = throwable.toUserMessage(
+                                stringResolver.string(R.string.error_table_discount_apply_failed)
+                            ) ?: stringResolver.string(R.string.error_table_discount_apply_failed),
                         )
                     }
                 },
@@ -238,8 +259,10 @@ class TableBillViewModel @Inject constructor(
                 id,
                 DiningTable.STATUS_AVAILABLE,
             ).exceptionOrNull() ?: continue
-            return failure.toUserMessage("Failed to clear table", silentAuth = false)
-                ?: "Failed to clear table"
+            return failure.toUserMessage(
+                stringResolver.string(R.string.error_table_clear_failed),
+                silentAuth = false,
+            ) ?: stringResolver.string(R.string.error_table_clear_failed)
         }
         return null
     }

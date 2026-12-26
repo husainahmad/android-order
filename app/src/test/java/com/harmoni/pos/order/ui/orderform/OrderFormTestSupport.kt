@@ -9,6 +9,7 @@ import com.harmoni.pos.order.ui.FakeMenuRepository
 import com.harmoni.pos.order.ui.FakeRecommendationRepository
 import com.harmoni.pos.order.ui.FakeReceiptFormatter
 import com.harmoni.pos.order.ui.FakeReceiptPrinter
+import com.harmoni.pos.order.ui.FakeStringResolver
 import com.harmoni.pos.order.ui.StubOrderRepository
 
 fun newOrderFormViewModel(): OrderFormViewModel = OrderFormViewModel(
@@ -21,4 +22,5 @@ fun newOrderFormViewModel(): OrderFormViewModel = OrderFormViewModel(
     printer = FakeReceiptPrinter(),
     formatter = FakeReceiptFormatter(),
     recommendationRepository = FakeRecommendationRepository(),
+    stringResolver = FakeStringResolver(),
 )
